@@ -16,11 +16,21 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(RoleSeeder::class);
 
+        // No default: a known password on a live system is the same as no
+        // password. Set ADMIN_PASSWORD to create the first admin, once.
+        $password = env('ADMIN_PASSWORD');
+
+        if (! $password) {
+            $this->command?->warn('ADMIN_PASSWORD is not set — skipping the admin user.');
+
+            return;
+        }
+
         if (!User::where('email', 'admin@unicropbiochem.com')->exists()) {
             $admin = User::create([
                 'name' => 'Admin User',
                 'email' => 'admin@unicropbiochem.com',
-                'password' => Hash::make('password'),
+                'password' => Hash::make($password),
                 'email_verified_at' => now(),
                 'is_active' => true,
             ]);

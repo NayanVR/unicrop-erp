@@ -50,6 +50,8 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error'   => fn () => $request->session()->get('error'),
+                // A password handed back once after it is set, never stored.
+                'new_password' => fn () => $request->session()->get('new_password'),
             ],
             'auth' => [
                 'user' => $user ? [

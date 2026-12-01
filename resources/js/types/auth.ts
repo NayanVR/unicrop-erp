@@ -23,7 +23,6 @@ export type User = {
     companies?: { id: number; name: string }[];
     roles?: Role[];
     role?: string | null;
-    password_plain?: string | null;
     sessions?: { ip_address: string | null; user_agent: string | null; last_activity: number }[];
     [key: string]: unknown;
 };

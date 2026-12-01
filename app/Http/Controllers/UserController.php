@@ -88,7 +88,7 @@ class UserController extends Controller
             $usersQuery->whereHas('roles', fn ($q) => $q->where('slug', $manageableRoleSlug));
         }
 
-        $users = $usersQuery->get(['id', 'name', 'email', 'phone', 'notes', 'is_active', 'cost_access', 'modules', 'hidden_nav_items', 'permissions', 'company_access', 'password_plain', 'created_at', 'updated_at']);
+        $users = $usersQuery->get(['id', 'name', 'email', 'phone', 'notes', 'is_active', 'cost_access', 'modules', 'hidden_nav_items', 'permissions', 'company_access', 'created_at', 'updated_at']);
 
         if ($canManage) {
             $sessions = DB::table('sessions')
@@ -134,7 +134,6 @@ class UserController extends Controller
             'name'           => $data['name'],
             'email'          => $data['email'],
             'password'       => $data['password'],
-            'password_plain' => $data['password'],
             'phone'          => $data['phone'] ?? null,
             'notes'          => $data['notes'] ?? null,
             'is_active'      => $data['status'] === 'active',
@@ -147,7 +146,11 @@ class UserController extends Controller
         $user->roles()->sync($data['roles']);
         $user->companies()->sync($this->buildCompanyPivot($data['company_ids'] ?? [], $data['roles']));
 
-        return redirect()->back();
+        // Handed back once so the admin can pass it on. It is never stored.
+        return redirect()->back()->with('new_password', [
+            'name'     => $user->name,
+            'password' => $data['password'],
+        ]);
     }
 
     public function update(UpdateUserRequest $request, User $user): RedirectResponse
@@ -178,14 +181,18 @@ class UserController extends Controller
 
         if (! empty($data['password'])) {
             $user->password = $data['password'];
-            $user->password_plain = $data['password'];
         }
 
         $user->save();
         $user->roles()->sync($data['roles']);
         $user->companies()->sync($this->buildCompanyPivot($data['company_ids'] ?? [], $data['roles']));
 
-        return redirect()->back();
+        return empty($data['password'])
+            ? redirect()->back()
+            : redirect()->back()->with('new_password', [
+                'name'     => $user->name,
+                'password' => $data['password'],
+            ]);
     }
 
     /** Kill every active session of a user, forcing them back to the login screen. */

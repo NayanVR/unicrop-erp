@@ -1,7 +1,7 @@
 import { ALL_NAV_ITEMS } from '@/layouts/erp-layout';
 import { destroy, store, update } from '@/routes/users';
 import type { Role, User } from '@/types';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
 
@@ -80,10 +80,12 @@ const formatLastActive = (timestamp: number): string => {
 };
 
 export default function UsersIndex({ users, roles, companies, canManageUsers, manageableRoleSlug }: Props) {
+    // Shown once, straight after a password is set. Nothing stores it.
+    const newPassword = usePage<{ flash?: { new_password?: { name: string; password: string } } }>()
+        .props.flash?.new_password;
+
     const [modalOpen, setModalOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<User | null>(null);
-    const [revealedPwd, setRevealedPwd] = useState<Set<number>>(new Set());
-    const togglePwd = (id: number) => setRevealedPwd((prev) => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
 
     const form = useForm<UserFormData>({
         name: '',
@@ -213,6 +215,26 @@ export default function UsersIndex({ users, roles, companies, canManageUsers, ma
         <>
             <Head title="User Management" />
             <div id="view-users" className="view active">
+                {newPassword && (
+                    <div className="alert-success" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <span>
+                            Password for <strong>{newPassword.name}</strong>:{' '}
+                            <code style={{ fontFamily: 'monospace', fontSize: 14, letterSpacing: '.5px' }}>
+                                {newPassword.password}
+                            </code>
+                        </span>
+                        <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => navigator.clipboard?.writeText(newPassword.password)}
+                        >
+                            Copy
+                        </button>
+                        <span style={{ fontSize: 12, color: 'var(--tx-muted)' }}>
+                            Shown once — it is not stored anywhere. Pass it on now.
+                        </span>
+                    </div>
+                )}
                 <div className="page-header">
                     <div className="page-header-left">
                         <h1>User Management</h1>
@@ -274,20 +296,6 @@ export default function UsersIndex({ users, roles, companies, canManageUsers, ma
                                                 </span>
                                             ) : null}
                                         </div>
-                                        {user.password_plain && (
-                                            <div style={{ marginTop: 4, fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                <span style={{ color: 'var(--tx-muted)' }}>Password:</span>
-                                                <span style={{ fontFamily: 'monospace', letterSpacing: '.5px' }}>
-                                                    {revealedPwd.has(user.id) ? user.password_plain : '••••••••'}
-                                                </span>
-                                                <button
-                                                    onClick={() => togglePwd(user.id)}
-                                                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', fontSize: 12, color: 'var(--tx-muted)' }}
-                                                >
-                                                    {revealedPwd.has(user.id) ? '🙈' : '👁'}
-                                                </button>
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
                                 {canManageUsers && user.sessions && user.sessions.length > 0 && (

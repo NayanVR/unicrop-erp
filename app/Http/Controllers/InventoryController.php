@@ -663,6 +663,15 @@ class InventoryController extends Controller
         }, 403);
 
         return DB::transaction(function () use ($data, $material, $request) {
+            // The level is read, adjusted and written back, so the row has to
+            // be held for the whole transaction: without this, two people
+            // issuing stock at the same time both read the old level and one
+            // of the two movements is lost.
+            $material = RawMaterial::withoutGlobalScopes()
+                ->whereKey($material->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $previous = (float) $material->stock_qty;
             $qty = $data['qty'];
 

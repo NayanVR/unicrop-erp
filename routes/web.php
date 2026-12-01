@@ -33,7 +33,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('companies/switch', [CompanyController::class, 'switch'])->name('companies.switch');
     Route::get('product-photos/{photo}/image', [ProductPhotoController::class, 'show'])->name('product-photos.show');
-    Route::get('parties/{party}/pan-card', [PartyController::class, 'showPanCard'])->name('parties.pan-card');
+    // A PAN card is identity paperwork, not a product photo: only the people
+    // who look after parties may pull one.
+    Route::get('parties/{party}/pan-card', [PartyController::class, 'showPanCard'])
+        ->middleware('role:parties.manage')
+        ->name('parties.pan-card');
 
     Route::middleware(['role:users.manage'])->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
@@ -68,8 +72,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('orders/{order}/print', [OrderController::class, 'print'])->name('orders.print');
     });
 
-    // Order documents — download accessible by any authenticated user with order access
-    Route::get('orders/{order}/documents/{attachment}', [OrderController::class, 'downloadDocument'])->name('orders.documents.show');
+    // Order documents — anyone who may see orders can pull an invoice or an
+    // e-way bill; the handler keeps PAN and Aadhaar to the accounts side.
+    Route::get('orders/{order}/documents/{attachment}', [OrderController::class, 'downloadDocument'])
+        ->middleware('role:orders.view,orders.print')
+        ->name('orders.documents.show');
 
     // Order documents — upload / delete / eway flag restricted to accountant and admin
     Route::middleware(['role:orders.documents.manage'])->group(function () {

@@ -921,7 +921,13 @@ class OrderController extends Controller
     {
         abort_if($attachment->order_id !== $order->id, 404);
 
-        $disk = in_array($attachment->document_type, ['pan', 'aadhaar'], true) ? 'public' : 'local';
+        $isIdentityDocument = in_array($attachment->document_type, ['pan', 'aadhaar'], true);
+
+        // Identity paperwork is not something the factory or the design desk
+        // needs to see, whatever order it is attached to.
+        abort_if($isIdentityDocument && ! $request->user()?->can('orders.documents.manage'), 403);
+
+        $disk = $isIdentityDocument ? 'public' : 'local';
         $fullPath = Storage::disk($disk)->path($attachment->path);
         abort_if(! file_exists($fullPath), 404, 'File not found.');
 

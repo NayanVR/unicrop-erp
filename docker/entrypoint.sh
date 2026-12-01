@@ -22,8 +22,14 @@ case "$CONTAINER_ROLE" in
         exec php artisan schedule:work
         ;;
     *)
+        # Seeding is a one-time act, not something a restart repeats.
+        # A failed migration must not take the site down with it: serve the
+        # previous schema and let someone look, rather than answering 502.
         echo "Running migrations..."
-        php artisan migrate --force --seed
+        if ! php artisan migrate --force; then
+            echo "!! MIGRATIONS FAILED — starting on the existing schema." >&2
+            echo "!! Fix the migration and redeploy; the site is up meanwhile." >&2
+        fi
 
         echo "Caching config/routes/views..."
         php artisan config:cache
