@@ -150,27 +150,25 @@ export default function UsersIndex({ users, roles, companies, canManageUsers, ma
         value: string | number,
     ) => {
         const current = form.data[field] as Array<string | number>;
-        if (current.includes(value)) {
-            form.setData(
-                field,
-                current.filter((item) => item !== value),
-            );
-            return;
-        }
+        const next = current.includes(value)
+            ? current.filter((item) => item !== value)
+            : [...current, value];
 
-        form.setData(field, [...current, value]);
+        // The field is picked at the call site, so its element type is only
+        // known there; the cast is what narrows the union back down.
+        form.setData(field, next as UserFormData[typeof field]);
     };
 
     const saveUser = () => {
         if (editingUser) {
-            form.patch(update(editingUser.id), {
+            form.patch(update(editingUser.id).url, {
                 preserveScroll: true,
                 onSuccess: closeModal,
             });
             return;
         }
 
-        form.post(store(), {
+        form.post(store().url, {
             preserveScroll: true,
             onSuccess: closeModal,
         });
@@ -181,7 +179,7 @@ export default function UsersIndex({ users, roles, companies, canManageUsers, ma
             return;
         }
 
-        form.delete(destroy(user.id), {
+        form.delete(destroy(user.id).url, {
             preserveScroll: true,
         });
     };
@@ -192,9 +190,9 @@ export default function UsersIndex({ users, roles, companies, canManageUsers, ma
     };
 
     const toggleUserStatus = (user: User) => {
-        form.patch(update(user.id), {
-            preserveScroll: true,
-            data: {
+        // This submits the row's own values, not the modal's, so it goes
+        // through the router rather than the form helper.
+        router.patch(update(user.id).url, {
                 name: user.name,
                 email: user.email,
                 password: '',
@@ -207,8 +205,7 @@ export default function UsersIndex({ users, roles, companies, canManageUsers, ma
                 company_access: (user.company_access as string[]) ?? [],
                 company_ids: user.companies?.map((company) => company.id) ?? [],
                 cost_access: Boolean(user.cost_access),
-            },
-        });
+        }, { preserveScroll: true });
     };
 
     return (

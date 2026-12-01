@@ -221,7 +221,7 @@ export default function ProductsIndex() {
                                             label: p.packing_size ? `${p.name} (${p.packing_size})` : p.name,
                                         })),
                                     ]}
-                                    value={data.finished_good_id}
+                                    value={String(data.finished_good_id)}
                                     onChange={(v) => setData('finished_good_id', v)}
                                     placeholder="Search Unicrop product..."
                                 />

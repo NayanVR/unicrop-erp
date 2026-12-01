@@ -239,7 +239,8 @@ class PartyController extends Controller
     public function uploadDocument(Request $request, Party $party): RedirectResponse
     {
         $request->validate([
-            'file'  => 'required|file|max:10240',
+            // Party paperwork is scans and PDFs; nothing else belongs here.
+            'file'  => 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,webp',
             'type'  => 'required|in:gst_certificate,pan_card,agreement,invoice,other',
             'label' => 'nullable|string|max:255',
         ]);

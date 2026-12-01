@@ -838,7 +838,7 @@ export default function OrdersIndex({ orders, deletedOrders = [], currentUserId,
         router.post(`/orders/${orderId}/documents`, {
             file,
             document_type: type,
-        } as Record<string, unknown>, {
+        }, {
             preserveScroll: true,
             forceFormData: true,
             onFinish: () => setUploadingDoc(null),

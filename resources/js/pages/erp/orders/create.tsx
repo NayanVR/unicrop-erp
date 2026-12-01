@@ -1,5 +1,5 @@
 import { store, update } from '@/routes/orders';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -241,6 +241,10 @@ export default function OrdersCreate({ salesUsers, transports, couriers, parties
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
     }, []);
+
+    // Not a field on the form: the server flashes it with withErrors() when
+    // the save blows up, so it arrives among the page's errors.
+    const orderError = (usePage().props.errors as Record<string, string> | undefined)?.order_error;
 
     const form = useForm<OrderFormData>(editingOrder ? {
         party_id:        editingOrder.party_id ? String(editingOrder.party_id) : '',
@@ -626,12 +630,12 @@ export default function OrdersCreate({ salesUsers, transports, couriers, parties
                 </div>
 
                 <form onSubmit={submit}>
-                    {form.errors.order_error && (
+                    {orderError && (
                         <div className="form-msg error" style={{ marginBottom: '12px' }}>
-                            {form.errors.order_error}
+                            {orderError}
                         </div>
                     )}
-                    {form.hasErrors && !form.errors.order_error && (
+                    {form.hasErrors && !orderError && (
                         <div className="form-msg error" style={{ marginBottom: '12px' }}>
                             Please fix the highlighted fields.
                         </div>
