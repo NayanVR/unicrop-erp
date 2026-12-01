@@ -19,6 +19,8 @@ test('it generates an app proxy url for product photos', function () {
 
 test('it serves product photo bytes through the app domain', function () {
     config()->set('filesystems.default', 's3');
+    Storage::fake('s3');
+    Storage::disk('s3')->put('product-photos/our-brand/example.jpg', 'image-bytes');
 
     $user = User::factory()->create();
     $photo = ProductPhoto::create([
@@ -30,20 +32,46 @@ test('it serves product photo bytes through the app domain', function () {
         'uploaded_by' => $user->id,
     ]);
 
-    Storage::shouldReceive('disk')
-        ->once()
-        ->with('s3')
-        ->andReturn(new class {
-        public function response(string $path)
-        {
-            expect($path)->toBe('product-photos/our-brand/example.jpg');
-
-            return response('image-bytes', 200, ['Content-Type' => 'image/jpeg']);
-        }
-        });
-
     $response = $this->actingAs($user)->get(route('product-photos.show', $photo));
 
     $response->assertOk();
-    $response->assertSee('image-bytes', false);
+    $response->assertHeader('Content-Type', 'image/jpeg');
+    expect($response->getContent())->toBe('image-bytes');
+});
+
+test('it answers 304 when the browser already holds the image', function () {
+    config()->set('filesystems.default', 's3');
+    Storage::fake('s3');
+    Storage::disk('s3')->put('product-photos/our-brand/example.jpg', 'image-bytes');
+
+    $user = User::factory()->create();
+    $photo = ProductPhoto::create([
+        'our_brand'   => 'Ashirwad',
+        'photo_path'  => 'product-photos/our-brand/example.jpg',
+        'uploaded_by' => $user->id,
+    ]);
+
+    $etag = $this->actingAs($user)
+        ->get(route('product-photos.show', $photo))
+        ->headers->get('ETag');
+
+    $this->actingAs($user)
+        ->get(route('product-photos.show', $photo), ['If-None-Match' => $etag])
+        ->assertStatus(304);
+});
+
+test('it answers 404 when the file is gone from storage', function () {
+    config()->set('filesystems.default', 's3');
+    Storage::fake('s3');
+
+    $user = User::factory()->create();
+    $photo = ProductPhoto::create([
+        'our_brand'   => 'Ashirwad',
+        'photo_path'  => 'product-photos/our-brand/missing.jpg',
+        'uploaded_by' => $user->id,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('product-photos.show', $photo))
+        ->assertNotFound();
 });

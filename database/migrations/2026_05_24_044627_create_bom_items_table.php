@@ -17,7 +17,9 @@ return new class extends Migration
 
         Schema::create('bom_items', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('bom_id')->constrained()->cascadeOnDelete();
+            // Added by 2026_12_01_000002: this file shares a timestamp with
+            // create_boms_table and sorts ahead of it.
+            $table->foreignId('bom_id')->index();
             $table->foreignId('raw_material_id')->constrained()->cascadeOnDelete();
             $table->decimal('qty_per_batch', 14, 3);
             $table->string('unit')->nullable();

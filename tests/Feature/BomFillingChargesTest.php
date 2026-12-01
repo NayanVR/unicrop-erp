@@ -47,7 +47,9 @@ test('bom production run adds per-batch charges to total cost and output cost-pe
         ],
     ])->assertRedirect()->assertSessionDoesntHaveErrors();
 
-    $bom = Bom::where('name', 'Charged BOM')->first();
+    // A BOM takes its name from the product it makes (BomController::store),
+    // so it is found by that product, not by the name posted.
+    $bom = Bom::where('output_raw_material_id', $output->id)->first();
     expect($bom->charges)->toHaveCount(2);
 
     // Run 3 batches: materials = 2*10*3 = 60, charges = (50+30)*3 = 240, total = 300

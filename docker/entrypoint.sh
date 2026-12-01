@@ -21,6 +21,14 @@ case "$CONTAINER_ROLE" in
         echo "Starting task scheduler..."
         exec php artisan schedule:work
         ;;
+    backup)
+        echo "Starting nightly backup loop..."
+        while true; do
+            # A failed backup must not stop the loop; tomorrow's may work.
+            /backup.sh || echo "!! backup failed, will try again tomorrow" >&2
+            sleep 86400
+        done
+        ;;
     *)
         # Seeding is a one-time act, not something a restart repeats.
         # A failed migration must not take the site down with it: serve the

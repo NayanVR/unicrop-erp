@@ -5,7 +5,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
 it('allows admins to view user management', function () {
-    $adminRole = Role::query()->create(['name' => 'Admin', 'slug' => Role::ADMIN]);
+    $adminRole = Role::query()->firstOrCreate(['slug' => Role::ADMIN], ['name' => 'Admin']);
     $admin = User::factory()->create();
     $admin->roles()->sync([$adminRole->id]);
 
@@ -15,9 +15,9 @@ it('allows admins to view user management', function () {
 });
 
 it('blocks non-admins from user management', function () {
-    $officeRole = Role::query()->create(['name' => 'Office', 'slug' => Role::OFFICE]);
+    $salesRole = Role::query()->firstOrCreate(['slug' => Role::SALES], ['name' => 'Sales']);
     $user = User::factory()->create();
-    $user->roles()->sync([$officeRole->id]);
+    $user->roles()->sync([$salesRole->id]);
 
     $this->actingAs($user)
         ->get(route('users.index'))
@@ -25,8 +25,8 @@ it('blocks non-admins from user management', function () {
 });
 
 it('lets admins create users with roles', function () {
-    $adminRole = Role::query()->create(['name' => 'Admin', 'slug' => Role::ADMIN]);
-    $officeRole = Role::query()->create(['name' => 'Office', 'slug' => Role::OFFICE]);
+    $adminRole = Role::query()->firstOrCreate(['slug' => Role::ADMIN], ['name' => 'Admin']);
+    $salesRole = Role::query()->firstOrCreate(['slug' => Role::SALES], ['name' => 'Sales']);
 
     $admin = User::factory()->create();
     $admin->roles()->sync([$adminRole->id]);
@@ -35,7 +35,7 @@ it('lets admins create users with roles', function () {
         'name' => 'Office User',
         'email' => 'office@unicropbiochem.com',
         'password' => 'Password123!',
-        'roles' => [$officeRole->id],
+        'roles' => [$salesRole->id],
         'status' => 'active',
         'phone' => '1234567890',
         'notes' => 'Sales team',
@@ -52,13 +52,13 @@ it('lets admins create users with roles', function () {
     $created = User::query()->where('email', 'office@unicropbiochem.com')->first();
 
     expect($created)->not->toBeNull();
-    expect($created->roles->pluck('id')->all())->toContain($officeRole->id);
+    expect($created->roles->pluck('id')->all())->toContain($salesRole->id);
 });
 
 it('lets admins update users', function () {
-    $adminRole = Role::query()->create(['name' => 'Admin', 'slug' => Role::ADMIN]);
-    $officeRole = Role::query()->create(['name' => 'Office', 'slug' => Role::OFFICE]);
-    $factoryRole = Role::query()->create(['name' => 'Factory', 'slug' => Role::FACTORY]);
+    $adminRole = Role::query()->firstOrCreate(['slug' => Role::ADMIN], ['name' => 'Admin']);
+    $salesRole = Role::query()->firstOrCreate(['slug' => Role::SALES], ['name' => 'Sales']);
+    $factoryRole = Role::query()->firstOrCreate(['slug' => Role::FACTORY], ['name' => 'Factory']);
 
     $admin = User::factory()->create();
     $admin->roles()->sync([$adminRole->id]);
@@ -66,7 +66,7 @@ it('lets admins update users', function () {
     $user = User::factory()->create([
         'email' => 'update@unicropbiochem.com',
     ]);
-    $user->roles()->sync([$officeRole->id]);
+    $user->roles()->sync([$salesRole->id]);
 
     $payload = [
         'name' => 'Updated User',
@@ -83,7 +83,7 @@ it('lets admins update users', function () {
     ];
 
     $this->actingAs($admin)
-        ->put(route('users.update', $user), $payload)
+        ->patch(route('users.update', $user), $payload)
         ->assertRedirect();
 
     $user->refresh();

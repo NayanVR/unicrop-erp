@@ -69,6 +69,8 @@ services:
       AWS_ENDPOINT: ${AWS_ENDPOINT:-http://garage:3900}
       AWS_USE_PATH_STYLE_ENDPOINT: "true"
       AWS_URL: ${AWS_URL:-}
+    volumes:
+      - storage:/var/www/html/storage
     depends_on:
       mysql:
         condition: service_healthy
@@ -103,6 +105,31 @@ services:
       AWS_ENDPOINT: ${AWS_ENDPOINT:-http://garage:3900}
       AWS_USE_PATH_STYLE_ENDPOINT: "true"
       AWS_URL: ${AWS_URL:-}
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backup:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      CONTAINER_ROLE: backup
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-unicrop}
+      DB_USERNAME: ${DB_USERNAME:-unicrop}
+      DB_PASSWORD: ${DB_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      # Read-only: a backup has no business writing to what it copies.
+      - storage:/var/www/html/storage:ro
+      # Point this at storage on another machine. A copy on this host dies
+      # with this host and is not a backup.
+      - backups:/backups
     depends_on:
       mysql:
         condition: service_healthy
@@ -146,6 +173,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  backups:
   mysql-data:
   storage:
   garage-meta:

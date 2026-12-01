@@ -14,7 +14,10 @@ return new class extends Migration
         if (!Schema::hasTable('order_attachments')) {
             Schema::create('order_attachments', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('order_id')->constrained()->cascadeOnDelete();
+                // The constraint is added by 2026_12_01_000002 instead: this file
+                // shares a timestamp with create_orders_table and sorts ahead of
+                // it, so on an empty database `orders` does not exist yet.
+                $table->foreignId('order_id')->index();
                 $table->string('original_name');
                 $table->string('path');
                 $table->string('mime_type');

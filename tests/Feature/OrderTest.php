@@ -11,7 +11,7 @@ test('guests are redirected from orders', function () {
 });
 
 test('office user can create an order with items', function () {
-    $user = User::factory()->withRole(Role::OFFICE)->create(['is_active' => true]);
+    $user = User::factory()->withRole(Role::SALES)->create(['is_active' => true]);
 
     $payload = [
         'company_name' => 'Sri Agro Labs',

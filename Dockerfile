@@ -44,6 +44,7 @@ FROM php:8.4-fpm-alpine AS app
 
 RUN apk add --no-cache \
         nginx \
+        mysql-client \
         supervisor \
         ghostscript \
         libpng-dev \
@@ -84,8 +85,9 @@ COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/99-app.ini
 COPY docker/php-fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf
 COPY docker/entrypoint.sh /entrypoint.sh
+COPY docker/backup.sh /backup.sh
 
-RUN chmod +x /entrypoint.sh \
+RUN chmod +x /entrypoint.sh /backup.sh \
     && mkdir -p \
         storage/framework/sessions \
         storage/framework/views \

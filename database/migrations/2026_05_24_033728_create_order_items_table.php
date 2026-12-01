@@ -17,7 +17,10 @@ return new class extends Migration
 
         Schema::create('order_items', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('order_id')->constrained()->cascadeOnDelete();
+            // The constraint is added by 2026_12_01_000002 instead: this file
+            // shares a timestamp with create_orders_table and sorts ahead of
+            // it, so on an empty database `orders` does not exist yet.
+            $table->foreignId('order_id')->index();
             $table->string('our_brand')->nullable();
             $table->string('party_brand')->nullable();
             $table->string('packing_size')->nullable();

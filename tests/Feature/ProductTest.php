@@ -1,12 +1,17 @@
 <?php
 
 use App\Models\Company;
+use App\Models\FinishedGood;
 use App\Models\Policy;
 use App\Models\Product;
-use App\Models\RawMaterial;
 use App\Models\Role;
 use App\Models\User;
 
+/**
+ * Products are mappings: a child company's own product name pointed at one of
+ * Unicrop's finished goods, so an order placed under either name resolves to
+ * the same thing.
+ */
 function createCompanyAdmin(Company $company): User
 {
     $role = Role::firstOrCreate(['slug' => Role::ADMIN], ['name' => 'Admin']);
@@ -15,79 +20,92 @@ function createCompanyAdmin(Company $company): User
     $user = User::factory()->create(['is_active' => true]);
     $user->roles()->sync([$role->id]);
     $user->companies()->sync([
-        $company->id => ['policy_id' => $policy->id, 'is_default' => true],
+        $company->id => ['policy_id' => $policy?->id, 'is_default' => true],
     ]);
 
     return $user;
 }
 
-test('products are isolated per company and can share the same name across companies', function () {
-    $companyA = Company::first();
-    $companyB = Company::create(['name' => 'Product Test Co B', 'slug' => 'product-test-co-b', 'is_active' => true]);
+function unicropFinishedGood(Company $company, string $name): FinishedGood
+{
+    $good = FinishedGood::create(['name' => $name, 'quantity' => 0, 'unit' => 'ltr']);
+    $good->forceFill(['company_id' => $company->id])->save();
 
-    $userA = createCompanyAdmin($companyA);
-    $userB = createCompanyAdmin($companyB);
+    return $good;
+}
 
-    $this->actingAs($userA)->post('/companies/switch', ['company_id' => $companyA->id]);
-    $this->actingAs($userA)->post('/products', [
-        'name' => 'Shared Name',
-        'packing_size' => '1L',
-        'gst_percent' => 18,
+test('a child company product can be mapped to a Unicrop finished good', function () {
+    $unicrop = Company::first();
+    $child   = Company::create(['name' => 'Child Co', 'slug' => 'child-co', 'is_active' => true]);
+
+    $admin = createCompanyAdmin($unicrop);
+    $good  = unicropFinishedGood($unicrop, 'Ribophyll');
+
+    $this->actingAs($admin)->post('/products', [
+        'company_id'       => $child->id,
+        'name'             => 'Child Brand Name',
+        'finished_good_id' => $good->id,
     ])->assertRedirect()->assertSessionDoesntHaveErrors();
 
-    $this->actingAs($userB)->post('/companies/switch', ['company_id' => $companyB->id]);
-    $this->actingAs($userB)->post('/products', [
-        'name' => 'Shared Name',
-        'packing_size' => '1L',
-        'gst_percent' => 18,
-    ])->assertRedirect()->assertSessionDoesntHaveErrors();
+    $product = Product::withoutGlobalScopes()->firstOrFail();
 
-    expect(Product::withoutGlobalScopes()->count())->toBe(2);
-
-    $this->actingAs($userA)->post('/companies/switch', ['company_id' => $companyA->id]);
-    $response = $this->actingAs($userA)->get('/products');
-    $response->assertOk();
-    $response->assertInertia(fn ($page) => $page->has('products', 1));
+    expect($product->name)->toBe('Child Brand Name');
+    expect($product->company_id)->toBe($child->id);
+    expect($product->finished_good_id)->toBe($good->id);
 });
 
-test('product name uniqueness is scoped per company, not global', function () {
-    $companyA = Company::first();
-    $userA = createCompanyAdmin($companyA);
+test('a mapping needs both a company and a finished good', function () {
+    $unicrop = Company::first();
+    $admin   = createCompanyAdmin($unicrop);
 
-    session(['current_company_id' => $companyA->id]);
-    $this->actingAs($userA)->post('/products', [
-        'name' => 'Duplicate Name',
-        'packing_size' => '500ml',
-        'gst_percent' => 18,
-    ])->assertRedirect();
+    $this->actingAs($admin)->post('/products', ['name' => 'Dangling'])
+        ->assertSessionHasErrors(['company_id', 'finished_good_id']);
 
-    $response = $this->actingAs($userA)->post('/products', [
-        'name' => 'Duplicate Name',
-        'packing_size' => '500ml',
-        'gst_percent' => 18,
-    ]);
-
-    $response->assertSessionHasErrors('name');
+    expect(Product::withoutGlobalScopes()->count())->toBe(0);
 });
 
-test('a product can link 1:1 to a raw material', function () {
-    $companyA = Company::first();
-    $userA = createCompanyAdmin($companyA);
+test('the page lists the child companies mappings, not its own', function () {
+    $unicrop = Company::first();
+    $child   = Company::create(['name' => 'Child Co', 'slug' => 'child-co', 'is_active' => true]);
 
-    session(['current_company_id' => $companyA->id]);
-    $material = RawMaterial::create([
-        'name' => 'Bulk Liquid X',
-        'unit' => 'L',
-        'stock_qty' => 100,
-    ]);
+    $admin = createCompanyAdmin($unicrop);
+    $good  = unicropFinishedGood($unicrop, 'Ribophyll');
 
-    $this->actingAs($userA)->post('/products', [
-        'raw_material_id' => $material->id,
-        'name' => 'ABC Brand',
-        'packing_size' => '1L',
-        'gst_percent' => 18,
-    ])->assertRedirect();
+    $this->actingAs($admin)->post('/products', [
+        'company_id'       => $child->id,
+        'name'             => 'Child Brand Name',
+        'finished_good_id' => $good->id,
+    ])->assertSessionDoesntHaveErrors();
 
-    $product = Product::where('name', 'ABC Brand')->first();
-    expect($product->raw_material_id)->toBe($material->id);
+    $this->actingAs($admin)->get('/products')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('products', 1));
+});
+
+test('a mapping can be renamed and removed', function () {
+    $unicrop = Company::first();
+    $child   = Company::create(['name' => 'Child Co', 'slug' => 'child-co', 'is_active' => true]);
+
+    $admin = createCompanyAdmin($unicrop);
+    $good  = unicropFinishedGood($unicrop, 'Ribophyll');
+
+    $this->actingAs($admin)->post('/products', [
+        'company_id'       => $child->id,
+        'name'             => 'First Name',
+        'finished_good_id' => $good->id,
+    ])->assertSessionDoesntHaveErrors();
+
+    $product = Product::withoutGlobalScopes()->firstOrFail();
+
+    $this->actingAs($admin)->patch("/products/{$product->id}", [
+        'company_id'       => $child->id,
+        'name'             => 'Second Name',
+        'finished_good_id' => $good->id,
+    ])->assertSessionDoesntHaveErrors();
+
+    expect($product->fresh()->name)->toBe('Second Name');
+
+    $this->actingAs($admin)->delete("/products/{$product->id}");
+
+    expect(Product::withoutGlobalScopes()->count())->toBe(0);
 });
