@@ -65,6 +65,18 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Unhandled failures only, kept apart from the general stream so a
+        // 500 can be found without reading everything the app ever logged.
+        // The file lives on the storage volume, so the nightly backup takes
+        // it with the rest.
+        'errors' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/errors.log'),
+            'level' => 'error',
+            'days' => env('LOG_ERROR_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

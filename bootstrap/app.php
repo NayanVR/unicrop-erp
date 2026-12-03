@@ -4,10 +4,12 @@ use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveCurrentCompany;
+use App\Services\CurrentCompany;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -38,5 +40,31 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A 500 in front of someone used to leave nothing anyone would find.
+        // Unhandled failures now go to their own log with enough context to
+        // act on: who hit it, which company they were in, and what they asked
+        // for. Expected refusals (404, 403, validation) are not failures and
+        // would only bury the real ones.
+        // Laravel drops the expected ones before this runs — 404s, 403s,
+        // validation, sign-in prompts — so what arrives here is a real
+        // failure. ErrorLoggingTest holds that guarantee in place.
+        $exceptions->report(function (Throwable $e): void {
+            $request = request();
+            $user    = $request?->user();
+
+            Log::channel('errors')->error($e->getMessage(), [
+                'exception' => $e::class,
+                'at'        => $e->getFile().':'.$e->getLine(),
+                'url'       => $request?->fullUrl(),
+                'method'    => $request?->method(),
+                'user'      => $user?->id,
+                'user_name' => $user?->name,
+                'company'   => app(CurrentCompany::class)->id(),
+                'ip'        => $request?->ip(),
+                'trace'     => collect($e->getTrace())
+                    ->take(8)
+                    ->map(fn ($f) => ($f['file'] ?? '?').':'.($f['line'] ?? '?'))
+                    ->all(),
+            ]);
+        });
     })->create();
