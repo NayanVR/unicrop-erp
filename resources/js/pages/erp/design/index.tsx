@@ -8,6 +8,7 @@ import {
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
+import { rankBySearch } from '@/lib/search-rank';
 
 type Designer = { id: number; name: string };
 type StageLogEntry = { stage: string; at: string; by?: string | null };
@@ -155,17 +156,11 @@ export default function DesignIndex() {
         router.post(designSetStage(d.id).url, { stage });
     };
 
-    const filtered = designOrders.filter((d) => {
-        if (filterStage !== 'all' && d.status !== filterStage) return false;
-        if (search) {
-            const q = search.toLowerCase();
-            return d.party_brand.toLowerCase().includes(q)
-                || d.product_name.toLowerCase().includes(q)
-                || (d.order?.order_number ?? '').toLowerCase().includes(q)
-                || (d.order?.company_name ?? '').toLowerCase().includes(q);
-        }
-        return true;
-    });
+    const filtered = rankBySearch(
+        designOrders.filter((d) => filterStage === 'all' || d.status === filterStage),
+        search,
+        (d) => [d.product_name, d.party_brand, d.order?.order_number, d.order?.company_name],
+    );
 
     // Group by order_id — same order = one card; standalone (no order_id) = own card each
     const grouped: { key: string; items: DesignOrder[] }[] = [];

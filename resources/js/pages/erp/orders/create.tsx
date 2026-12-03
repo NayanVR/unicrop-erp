@@ -2,6 +2,7 @@ import { store, update } from '@/routes/orders';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { rankBySearch } from '@/lib/search-rank';
 
 type SalesUser = { id: number; name: string };
 type TransportOption = { id: number; name: string };
@@ -348,13 +349,9 @@ export default function OrdersCreate({ salesUsers, transports, couriers, parties
     type BrandItem = { name: string; shape: string | null; stock: number | null; unit: string };
 
     const groupedBrands = useMemo(() => {
-        const q = brandSearch.toLowerCase().trim();
-        const src = q
-            ? finishGoodBrands.filter((b) =>
-                b.name.toLowerCase().includes(q) ||
-                (b.shape ?? '').toLowerCase().includes(q)
-              )
-            : finishGoodBrands;
+        // Ranked before grouping, so the group holding the best match leads
+        // the list and the best brand leads that group.
+        const src = rankBySearch(finishGoodBrands, brandSearch, (b) => [b.name, b.shape]);
         const map = new Map<string, BrandItem[]>();
         for (const b of src) {
             const g = b.group ?? '';

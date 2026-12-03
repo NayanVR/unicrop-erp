@@ -2,6 +2,7 @@ import { destroy as assetsDestroy, store as assetsStore, update as assetsUpdate 
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
+import { rankBySearch } from '@/lib/search-rank';
 import RecencyBadge, { type ChangeLog } from '@/components/recency-badge';
 
 type Asset = {
@@ -118,16 +119,14 @@ export default function AssetsIndex() {
     };
 
     const visible = useMemo(() => {
-        const q = search.trim().toLowerCase();
-
-        return assets.filter((a) => {
+        const inScope = assets.filter((a) => {
             if (category && a.category !== category) return false;
             if (status && a.status !== status) return false;
-            if (!q) return true;
-
-            return [a.name, a.category, a.code, a.location, a.assigned_to, a.notes]
-                .some((field) => (field ?? '').toLowerCase().includes(q));
+            return true;
         });
+
+        return rankBySearch(inScope, search, (a) =>
+            [a.name, a.code, a.category, a.location, a.assigned_to, a.notes]);
     }, [assets, search, category, status]);
 
     const totals = useMemo(() => ({

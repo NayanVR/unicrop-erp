@@ -7,6 +7,7 @@ import {
 } from '@/routes/finished-goods';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { Fragment, useMemo, useState } from 'react';
+import { rankBySearch } from '@/lib/search-rank';
 import { ModalPortal } from '@/components/modal-portal';
 
 type Bom = { id: number; name: string; packing_size: string | null; batch_size: number; batch_unit: string };
@@ -127,17 +128,11 @@ export default function FinishedGoodsIndex() {
         router.delete(finishedGoodsDestroy(g.id).url);
     };
 
-    const filtered = goods.filter((g) => {
-        if (filter !== 'all' && g.source !== filter) return false;
-        if (search) {
-            const q = search.toLowerCase();
-            const hit = g.name.toLowerCase().includes(q)
-                || (g.batch_ref ?? '').toLowerCase().includes(q)
-                || (g.packing_size ?? '').toLowerCase().includes(q);
-            if (!hit) return false;
-        }
-        return true;
-    });
+    const filtered = rankBySearch(
+        goods.filter((g) => filter === 'all' || g.source === filter),
+        search,
+        (g) => [g.name, g.batch_ref, g.packing_size],
+    );
 
     // Group: Product -> Packing size (+unit) -> individual entries
     type SizeGroup = { sizeKey: string; size: string; unit: string; qty: number; entries: FinishedGood[] };

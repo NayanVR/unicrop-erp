@@ -1,4 +1,5 @@
 import { store as galleryStore, destroy as galleryDestroy } from '@/routes/design/gallery';
+import { rankBySearch } from '@/lib/search-rank';
 import { store as foldersStore } from '@/routes/design/gallery/folders';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,9 +20,7 @@ function SearchableSelect({
     const [dropPos, setDropPos] = useState<{ top: number; left: number; width: number } | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    const filtered = query
-        ? options.filter((o) => o.toLowerCase().includes(query.toLowerCase()))
-        : options;
+    const filtered = rankBySearch(options, query, (o) => [o]);
 
     const handleFocus = () => {
         setOpen(true);

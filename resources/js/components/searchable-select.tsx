@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { rankBySearch } from '@/lib/search-rank';
 
 type Option = { value: string | number; label: string };
 
@@ -10,53 +11,6 @@ type Props = {
     disabled?: boolean;
 };
 
-function editDistance(a: string, b: string): number {
-    const m = a.length, n = b.length;
-    const dp: number[][] = Array.from({ length: m + 1 }, (_, i) =>
-        Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
-    );
-    for (let i = 1; i <= m; i++)
-        for (let j = 1; j <= n; j++)
-            dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
-    return dp[m][n];
-}
-
-// Returns a score > 0 if the option matches the query, -1 if not.
-// Higher score = better match. Results are sorted by score descending.
-function fuzzyScore(label: string, query: string): number {
-    const h = label.toLowerCase();
-    const q = query.toLowerCase().trim();
-    if (!q) return 1;
-
-    // Exact substring → best
-    if (h.includes(q)) return 100;
-
-    const qWords = q.split(/\s+/).filter(Boolean);
-    const lWords = h.split(/[\s,()[\]/]+/).filter(Boolean);
-
-    // All query words found as substrings anywhere in label
-    if (qWords.every((qw) => h.includes(qw))) return 80;
-
-    // Per-word fuzzy: each query word must match some label word
-    let totalScore = 0;
-    for (const qw of qWords) {
-        let best = -1;
-        for (const lw of lWords) {
-            if (lw.includes(qw) || qw.includes(lw)) { best = 60; break; }
-            if (qw.length >= 3) {
-                // Compare against label word prefix of similar length to avoid penalising long label words
-                const slice = lw.substring(0, qw.length + 1);
-                const dist  = editDistance(qw, slice);
-                if (dist === 1) best = Math.max(best, 45);
-                else if (dist === 2 && qw.length >= 5) best = Math.max(best, 25);
-            }
-        }
-        if (best === -1) return -1;
-        totalScore += best;
-    }
-    return totalScore / qWords.length;
-}
-
 export default function SearchableSelect({ options, value, onChange, placeholder = '— Select —', disabled = false }: Props) {
     const [open, setOpen]   = useState(false);
     const [query, setQuery] = useState('');
@@ -65,13 +19,9 @@ export default function SearchableSelect({ options, value, onChange, placeholder
 
     const selected = options.find((o) => String(o.value) === String(value));
 
-    const scored = query.trim()
-        ? options
-            .map((o) => ({ o, score: fuzzyScore(o.label, query) }))
-            .filter((x) => x.score > 0)
-            .sort((a, b) => b.score - a.score)
-            .map((x) => x.o)
-        : options;
+    // Same ranking as every other search box: exact first, then the ones
+    // that start with what was typed, then weaker matches.
+    const scored = rankBySearch(options, query, (o) => [o.label]);
 
     useEffect(() => {
         const handler = (e: MouseEvent) => {

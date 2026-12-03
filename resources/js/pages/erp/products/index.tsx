@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
 import SearchableSelect from '@/components/searchable-select';
 import RecencyBadge, { type ChangeLog } from '@/components/recency-badge';
+import { rankBySearch } from '@/lib/search-rank';
 
 type Company = { id: number; name: string };
 type UnicropProduct = { id: number; name: string; packing_size: string | null };
@@ -82,13 +83,11 @@ export default function ProductsIndex() {
     const selectedCompany = companies.find(c => c.id === selectedCompanyId);
 
     // Products filtered by selected company + search
-    const filtered = products.filter((p) => {
-        if (selectedCompanyId && p.company?.id !== selectedCompanyId) return false;
-        if (!search) return true;
-        const q = search.toLowerCase();
-        return p.name.toLowerCase().includes(q)
-            || (p.finished_good?.name ?? '').toLowerCase().includes(q);
-    });
+    const filtered = rankBySearch(
+        products.filter((p) => !selectedCompanyId || p.company?.id === selectedCompanyId),
+        search,
+        (p) => [p.name, p.finished_good?.name],
+    );
 
     // Product count per company
     const countFor = (companyId: number) => products.filter(p => p.company?.id === companyId).length;

@@ -2,6 +2,7 @@ import { ledger as partyLedger } from '@/routes/parties';
 import { print as partyLedgerPrint } from '@/routes/parties/ledger';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import { rankBySearch } from '@/lib/search-rank';
 
 type PartyOption = { id: number; name: string; customer_name: string | null };
 
@@ -32,13 +33,10 @@ export default function PartyLedger() {
     const { parties, party, entries, summary } = usePage<PageProps>().props;
     const [search, setSearch] = useState('');
 
-    const filteredParties = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        if (!q) return parties;
-        return parties.filter(
-            (p) => p.name.toLowerCase().includes(q) || (p.customer_name ?? '').toLowerCase().includes(q),
-        );
-    }, [parties, search]);
+    const filteredParties = useMemo(
+        () => rankBySearch(parties, search, (p) => [p.name, p.customer_name]),
+        [parties, search],
+    );
 
     const selectParty = (id: number) => {
         router.get(partyLedger(id).url);

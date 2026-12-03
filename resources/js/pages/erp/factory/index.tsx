@@ -2,6 +2,7 @@ import { labels as itemLabels, setStage as itemSetStage } from '@/routes/factory
 import { dispatch as orderDispatch, notes as orderNotes } from '@/routes/factory/orders';
 import { approveUrgent as ordersApproveUrgent, rejectUrgent as ordersRejectUrgent } from '@/routes/orders';
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { rankBySearch } from '@/lib/search-rank';
 import type { Auth } from '@/types/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import KanbanBoard, { ViewToggle, type KanbanColumn } from '@/components/kanban-board';
@@ -549,18 +550,20 @@ export default function FactoryIndex({ orders, urgentPending, canAdvance, produc
     const photoMap = useMemo(() => buildPhotoMap(productPhotos), [productPhotos]);
 
     const visibleOrders = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        const filtered = orders.filter((o) => {
-            if (!matchesFilter(o, activeFilter)) return false;
-            if (!q) return true;
-            return (
-                o.order_number.toLowerCase().includes(q) ||
-                o.company_name.toLowerCase().includes(q) ||
-                o.customer_name.toLowerCase().includes(q)
-            );
-        });
+        const inScope = orders.filter((o) => matchesFilter(o, activeFilter));
 
-        return [...filtered].sort((a, b) => {
+        // While someone is searching, best match first beats any other
+        // ordering; with the box empty the new work leads as before.
+        if (search.trim() !== '') {
+            return rankBySearch(inScope, search, (o) => [
+                o.order_number,
+                o.company_name,
+                o.customer_name,
+                ...o.items.map((i) => i.our_brand),
+            ]);
+        }
+
+        return [...inScope].sort((a, b) => {
             const aHasNew = a.items.some((i) => isNewItem(i.status));
             const bHasNew = b.items.some((i) => isNewItem(i.status));
             if (aHasNew !== bHasNew) return aHasNew ? -1 : 1;

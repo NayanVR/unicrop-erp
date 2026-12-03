@@ -6,6 +6,7 @@ import {
     update as partyUpdate,
 } from '@/routes/parties';
 import { destroy as docDestroy, upload as docUpload } from '@/routes/parties/documents';
+import { rankBySearch } from '@/lib/search-rank';
 import { store as productPhotoStore } from '@/routes/parties/product-photo';
 import {
     destroy as rateDestroy,
@@ -222,11 +223,11 @@ export default function PartiesIndex() {
     }, [currentPartyProducts, photoLookup, selectedParty]);
 
     const filtered = useMemo(
-        () => parties.filter((p) => {
-            if (filter !== 'all' && p.type !== filter) return false;
-            if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
-            return true;
-        }),
+        () => rankBySearch(
+            parties.filter((p) => filter === 'all' || p.type === filter),
+            search,
+            (p) => [p.name, p.customer_name, p.city, p.gst_no, p.phone],
+        ),
         [parties, filter, search],
     );
 

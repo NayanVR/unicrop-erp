@@ -11,6 +11,7 @@ import { ModalPortal } from '@/components/modal-portal';
 import SearchableSelect from '@/components/searchable-select';
 import { matName } from '@/lib/material-name';
 import { fuzzyMatch, isSimilarName } from '@/lib/similar-name';
+import { rankBySearch } from '@/lib/search-rank';
 import { recencyOf } from '@/lib/recency';
 import RecencyBadge, { changedItemIds, type ChangeLog } from '@/components/recency-badge';
 
@@ -674,18 +675,23 @@ export default function BomIndex({ boms, materials, categories, productionRuns }
         return [...set].sort((a, b) => a.localeCompare(b));
     }, [boms]);
 
-    const filtered = boms.filter((b) => {
-        if (typeFilter !== 'all' && bomType(b.batch_unit) !== typeFilter) return false;
-        if (categoryFilter !== 'all' && ((b.category ?? '').trim() || UNCATEGORIZED) !== categoryFilter) return false;
-        if (search.trim()) {
-            const q = search.trim();
-            return fuzzyMatch(b.name, q)
-                || fuzzyMatch(matName(b.output_material), q)
-                || fuzzyMatch((b.category ?? '').trim() || UNCATEGORIZED, q)
-                || b.items.some((i) => fuzzyMatch(matName(i.raw_material), q));
-        }
-        return true;
-    });
+    const filtered = rankBySearch(
+        boms.filter((b) => {
+            if (typeFilter !== 'all' && bomType(b.batch_unit) !== typeFilter) return false;
+            if (categoryFilter !== 'all' && ((b.category ?? '').trim() || UNCATEGORIZED) !== categoryFilter) return false;
+            return true;
+        }),
+        search,
+        // The BOM's own name and what it makes come first; the ingredients
+        // are a fallback, so searching a product does not surface every BOM
+        // that merely uses it.
+        (b) => [
+            b.name,
+            matName(b.output_material),
+            (b.category ?? '').trim() || UNCATEGORIZED,
+            ...b.items.map((i) => matName(i.raw_material)),
+        ],
+    );
 
     // Group filtered BOMs by category, named groups first (alphabetical), Uncategorized last
     const groupedBoms = useMemo(() => {
@@ -1116,14 +1122,11 @@ export default function BomIndex({ boms, materials, categories, productionRuns }
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {productionRuns
-                                        .filter((r) => {
-                                            if (!histSearch.trim()) return true;
-                                            const q = histSearch.toLowerCase();
-                                            return r.bom_name.toLowerCase().includes(q)
-                                                || (r.batch_number ?? '').toLowerCase().includes(q)
-                                                || (r.notes ?? '').toLowerCase().includes(q);
-                                        })
+                                    {rankBySearch(
+                                        productionRuns,
+                                        histSearch,
+                                        (r) => [r.bom_name, r.batch_number, r.notes],
+                                    )
                                         .map((r) => (
                                             <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
                                                 <td style={{ padding: '8px 12px', fontWeight: 600, letterSpacing: '.3px', fontSize: 12, whiteSpace: 'nowrap' }}>

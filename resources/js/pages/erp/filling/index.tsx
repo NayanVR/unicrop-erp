@@ -1,6 +1,7 @@
 import SearchableSelect from '@/components/searchable-select';
 import { matName } from '@/lib/material-name';
 import { fuzzyMatch } from '@/lib/similar-name';
+import { rankBySearch } from '@/lib/search-rank';
 import RecencyBadge, { changedItemIds, type ChangeLog } from '@/components/recency-badge';
 import { recencyOf } from '@/lib/recency';
 import type { Auth } from '@/types/auth';
@@ -380,15 +381,13 @@ export default function FillingIndex({ recipes, materials, finishedGoodMaterials
         return stock <= min || stock <= 0;
     });
 
-    const filtered = recipes.filter((r) => {
-        if (!search.trim()) return true;
-        const q = search.trim();
-        return fuzzyMatch(r.name, q)
-            || fuzzyMatch(matName(r.output_material), q)
-            || fuzzyMatch(r.group_name, q)
-            || fuzzyMatch(r.packing_size, q)
-            || r.items.some((i) => fuzzyMatch(matName(i.raw_material), q));
-    });
+    const filtered = rankBySearch(recipes, search, (r) => [
+        r.name,
+        matName(r.output_material),
+        r.packing_size,
+        r.group_name,
+        ...r.items.map((i) => matName(i.raw_material)),
+    ]);
 
     return (
         <>
@@ -716,12 +715,11 @@ export default function FillingIndex({ recipes, materials, finishedGoodMaterials
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {fillingRuns
-                                            .filter((r) => {
-                                                if (!histSearch.trim()) return true;
-                                                const q = histSearch.toLowerCase();
-                                                return r.our_brand.toLowerCase().includes(q) || (r.packing_size ?? '').toLowerCase().includes(q);
-                                            })
+                                        {rankBySearch(
+                                            fillingRuns,
+                                            histSearch,
+                                            (r) => [r.our_brand, r.packing_size],
+                                        )
                                             .map((r) => (
                                                 <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
                                                     <td style={{ padding: '8px 12px', whiteSpace: 'nowrap', color: 'var(--tx-muted)', fontSize: 12 }}>

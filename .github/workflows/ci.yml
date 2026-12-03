@@ -61,6 +61,9 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Frontend tests
+        run: npm test
+
       - name: Build
         env:
           SKIP_WAYFINDER: '1'

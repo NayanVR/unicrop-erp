@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
 import { matName } from '@/lib/material-name';
 import { fuzzyMatch, isSimilarName } from '@/lib/similar-name';
+import { rankBySearch } from '@/lib/search-rank';
 
 // ── Name helpers ─────────────────────────────────────────────────────────────
 
@@ -182,11 +183,7 @@ function AdminCompanyInventory({ companies, expiryMap }: { companies: CompanyInv
     const [search, setSearch] = useState('');
 
     const company = companies.find((c) => c.id === activeCompany);
-    const items = (company?.items ?? []).filter((m) =>
-        !search
-        || allMatNames(m).some((n) => n.toLowerCase().includes(search.toLowerCase()))
-        || (m.sku ?? '').toLowerCase().includes(search.toLowerCase())
-    );
+    const items = rankBySearch(company?.items ?? [], search, (m) => [...allMatNames(m), m.sku]);
 
     const today = new Date();
     const expiryStatus = (materialId: number) => {
@@ -444,8 +441,7 @@ function SupplierField({
     error?: string;
     label?: string;
 }) {
-    const q = value.trim().toLowerCase();
-    const matches = vendors.filter((v) => v.name.toLowerCase().includes(q));
+    const matches = rankBySearch(vendors, value, (v) => [v.name]);
     return (
         <div className="form-group" style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
             <label>{label}</label>
@@ -467,7 +463,7 @@ function SupplierField({
                 >+</button>
             </div>
             {error && <div className="form-error">{error}</div>}
-            {isOpen && q.length > 0 && matches.length > 0 && (
+            {isOpen && value.trim().length > 0 && matches.length > 0 && (
                 <div style={{
                     position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 200,
                     background: '#fff', border: '1px solid #d1d5db', borderRadius: 6,
@@ -913,23 +909,19 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
         catFilter.toLowerCase().includes('good') &&
         !catFilter.toLowerCase().includes('semi');
 
-    const filteredMaterials = materials.filter((m) => {
-        const s = stockStatus(m);
-        if (statusFilter === 'low' && s !== 'low') return false;
-        if (statusFilter === 'out' && s !== 'out') return false;
-        if (catFilter !== 'all' && m.category !== catFilter) return false;
-        if (search.trim()) {
-            const q = search.trim();
-            if (
-                !allMatNames(m).some((n) => fuzzyMatch(n, q)) &&
-                !fuzzyMatch(m.sku, q) &&
-                !fuzzyMatch(m.category, q) &&
-                !fuzzyMatch(m.hsn, q)
-            )
-                return false;
-        }
-        return true;
-    });
+    const filteredMaterials = rankBySearch(
+        materials.filter((m) => {
+            const s = stockStatus(m);
+            if (statusFilter === 'low' && s !== 'low') return false;
+            if (statusFilter === 'out' && s !== 'out') return false;
+            if (catFilter !== 'all' && m.category !== catFilter) return false;
+            return true;
+        }),
+        search,
+        // Names first, so an exact product name outranks a category that
+        // happens to contain the same word.
+        (m) => [...allMatNames(m), m.sku, m.category, m.hsn],
+    );
 
     const alertMaterials = materials.filter((m) => {
         const s = stockStatus(m);
@@ -3232,10 +3224,10 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                                     </div>
                                 )}
                                 {billVendorOpen && (() => {
-                                    const q = billVendorSearch.toLowerCase();
-                                    const matches = vendors.filter((v) =>
-                                        v.name.toLowerCase().includes(q) ||
-                                        (v.gst_no ?? '').toLowerCase().includes(q)
+                                    const matches = rankBySearch(
+                                        vendors,
+                                        billVendorSearch,
+                                        (v) => [v.name, v.gst_no],
                                     );
                                     return (matches.length > 0 || billVendorSearch.trim().length > 0) ? (
                                         <div style={{

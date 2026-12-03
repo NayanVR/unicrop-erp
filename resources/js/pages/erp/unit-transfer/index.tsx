@@ -6,6 +6,7 @@ import {
 } from '@/routes/unit-transfer';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { rankBySearch } from '@/lib/search-rank';
 import { ModalPortal } from '@/components/modal-portal';
 
 type Transfer = {
@@ -124,17 +125,11 @@ export default function UnitTransferIndex() {
         router.delete(transferDestroy(t.id).url);
     };
 
-    const filtered = transfers.filter((t) => {
-        if (filter !== 'all' && t.status !== filter) return false;
-        if (search) {
-            const q = search.toLowerCase();
-            if (!t.item_name.toLowerCase().includes(q) &&
-                !t.from_unit.toLowerCase().includes(q) &&
-                !t.to_unit.toLowerCase().includes(q) &&
-                !(t.order_number ?? '').toLowerCase().includes(q)) return false;
-        }
-        return true;
-    });
+    const filtered = rankBySearch(
+        transfers.filter((t) => filter === 'all' || t.status === filter),
+        search,
+        (t) => [t.item_name, t.order_number, t.from_unit, t.to_unit],
+    );
 
     return (
         <>

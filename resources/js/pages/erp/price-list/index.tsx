@@ -8,6 +8,7 @@ import {
 import { router, useForm, usePage } from '@inertiajs/react';
 import { Fragment, useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
+import { rankBySearch } from '@/lib/search-rank';
 
 type Packing = {
     id?: number;
@@ -108,14 +109,10 @@ export default function PriceListIndex() {
         [items, category, group],
     );
 
-    const visible = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        if (!q) return inScope;
-
-        return inScope.filter((i) =>
-            [i.name, i.description, i.heading].some((f) => (f ?? '').toLowerCase().includes(q)),
-        );
-    }, [inScope, search]);
+    const visible = useMemo(
+        () => rankBySearch(inScope, search, (i) => [i.name, i.description, i.heading]),
+        [inScope, search],
+    );
 
     const sections = useMemo(() => {
         const map = new Map<string, Item[]>();
