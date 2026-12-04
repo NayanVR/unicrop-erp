@@ -1,3 +1,4 @@
+import CollapsibleCard from '@/components/collapsible-card';
 import { index as inventoryIndex } from '@/routes/inventory';
 import { index as ordersIndex } from '@/routes/orders';
 import { Head, Link } from '@inertiajs/react';
@@ -90,14 +91,6 @@ const OrderCard = ({ order, badge }: { order: OrderRow; badge?: React.ReactNode 
     </Link>
 );
 
-const SectionHeader = ({ icon, title, count, color }: { icon: string; title: string; count: number; color: string }) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-        <span style={{ fontSize: 16 }}>{icon}</span>
-        <span style={{ fontWeight: 700, fontSize: 15, color }}>{title}</span>
-        <span style={{ fontSize: 12, fontWeight: 700, background: color + '22', color, borderRadius: 12, padding: '1px 8px' }}>{count}</span>
-    </div>
-);
-
 export default function AccountantDashboard({ pendingInvoice, pendingEway, billingDone, missingHsnGst, stats }: Props) {
     return (
         <>
@@ -148,8 +141,13 @@ export default function AccountantDashboard({ pendingInvoice, pendingEway, billi
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
 
                 {/* Invoice Pending */}
-                <div className="card">
-                    <SectionHeader icon="📄" title="Invoice Pending" count={pendingInvoice.length} color="#b91c1c" />
+                <CollapsibleCard
+                    id="accountant-invoice-pending"
+                    icon="📄"
+                    title="Invoice Pending"
+                    count={pendingInvoice.length}
+                    accent="#b91c1c"
+                >
                     {pendingInvoice.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '20px 0', color: '#16a34a', fontSize: 13, fontWeight: 600 }}>
                             ✅ All invoices uploaded
@@ -166,11 +164,16 @@ export default function AccountantDashboard({ pendingInvoice, pendingEway, billi
                             </Link>
                         </div>
                     )}
-                </div>
+                </CollapsibleCard>
 
                 {/* E-way Pending */}
-                <div className="card">
-                    <SectionHeader icon="🚚" title="E-way Pending" count={pendingEway.length} color="#b45309" />
+                <CollapsibleCard
+                    id="accountant-e-way-pending"
+                    icon="🚚"
+                    title="E-way Pending"
+                    count={pendingEway.length}
+                    accent="#b45309"
+                >
                     {pendingEway.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '20px 0', color: '#16a34a', fontSize: 13, fontWeight: 600 }}>
                             ✅ All e-way bills uploaded
@@ -197,15 +200,20 @@ export default function AccountantDashboard({ pendingInvoice, pendingEway, billi
                             </Link>
                         </div>
                     )}
-                </div>
+                </CollapsibleCard>
             </div>
 
             {/* Bottom row */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
 
                 {/* Recently Billed */}
-                <div className="card">
-                    <SectionHeader icon="✅" title="Recently Billed" count={billingDone.length} color="#16a34a" />
+                <CollapsibleCard
+                    id="accountant-recently-billed"
+                    icon="✅"
+                    title="Recently Billed"
+                    count={billingDone.length}
+                    accent="#16a34a"
+                >
                     {billingDone.length === 0 ? (
                         <div className="empty-state">No completed billing yet.</div>
                     ) : (
@@ -213,11 +221,16 @@ export default function AccountantDashboard({ pendingInvoice, pendingEway, billi
                             {billingDone.map((o) => <OrderCard key={o.id} order={o} />)}
                         </div>
                     )}
-                </div>
+                </CollapsibleCard>
 
                 {/* Missing HSN / GST */}
-                <div className="card">
-                    <SectionHeader icon="🌿" title="Missing HSN / GST" count={missingHsnGst.length} color="#4f46e5" />
+                <CollapsibleCard
+                    id="accountant-missing-hsn---gst"
+                    icon="🌿"
+                    title="Missing HSN / GST"
+                    count={missingHsnGst.length}
+                    accent="#4f46e5"
+                >
                     {missingHsnGst.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '20px 0', color: '#16a34a', fontSize: 13, fontWeight: 600 }}>
                             ✅ All products have HSN & GST
@@ -254,7 +267,7 @@ export default function AccountantDashboard({ pendingInvoice, pendingEway, billi
                             </div>
                         </>
                     )}
-                </div>
+                </CollapsibleCard>
             </div>
         </>
     );

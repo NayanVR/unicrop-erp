@@ -1,3 +1,4 @@
+import CollapsibleCard from '@/components/collapsible-card';
 import LowStockProductionCard, { type LowStockProduction } from '@/components/low-stock-production-card';
 import { index as bomIndex } from '@/routes/bom';
 import { index as factoryIndex } from '@/routes/factory';
@@ -159,15 +160,17 @@ export default function FactoryDashboard({
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px', alignItems: 'start' }}>
                     {/* ── Low stock alerts ── */}
-                    <div className="card">
-                        <div className="card-title" style={{ marginBottom: '12px' }}>
-                            🔴 Low Stock Alerts
-                            {lowStock.length > 0 && (
-                                <Link href={inventoryIndex().url} style={{ fontSize: '12px', fontWeight: 400, color: 'var(--accent)', marginLeft: '8px', textDecoration: 'none' }}>
-                                    View Inventory →
-                                </Link>
-                            )}
-                        </div>
+                    <CollapsibleCard
+                        id="factory-dashboard-low-stock"
+                        icon="🔴"
+                        title="Low Stock Alerts"
+                        count={lowStock.length}
+                        headerExtra={lowStock.length > 0 ? (
+                            <Link href={inventoryIndex().url} style={{ fontSize: '12px', fontWeight: 400, color: 'var(--accent)', textDecoration: 'none' }}>
+                                View Inventory →
+                            </Link>
+                        ) : undefined}
+                    >
                         {lowStock.length === 0 ? (
                             <div className="empty-state" style={{ padding: '20px 0' }}>
                                 <div className="icon">✅</div>
@@ -197,7 +200,7 @@ export default function FactoryDashboard({
                                 })}
                             </div>
                         )}
-                    </div>
+                    </CollapsibleCard>
 
                     {/* ── Pending transfers + quick links ── */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

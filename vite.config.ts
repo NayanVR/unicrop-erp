@@ -27,6 +27,6 @@ export default defineConfig({
     test: {
         // Only our own tests: without this vitest walks node_modules and
         // runs every dependency's suite.
-        include: ['resources/js/**/*.test.ts'],
+        include: ['resources/js/**/*.test.{ts,tsx}'],
     },
 });

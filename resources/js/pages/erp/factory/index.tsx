@@ -3,6 +3,7 @@ import { dispatch as orderDispatch, notes as orderNotes } from '@/routes/factory
 import { approveUrgent as ordersApproveUrgent, rejectUrgent as ordersRejectUrgent } from '@/routes/orders';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { rankBySearch } from '@/lib/search-rank';
+import CollapsibleCard from '@/components/collapsible-card';
 import type { Auth } from '@/types/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import KanbanBoard, { ViewToggle, type KanbanColumn } from '@/components/kanban-board';
@@ -965,13 +966,16 @@ export default function FactoryIndex({ orders, urgentPending, canAdvance, produc
 
                 {/* ── Urgent Approval Requests (factory/admin only) ── */}
                 {canAdvance && urgentPending.length > 0 && (
-                    <div className="card" style={{ marginBottom: '20px', border: '2px solid #ef4444' }}>
-                        <div className="card-title" style={{ color: '#ef4444' }}>
-                            🚨 Urgent Approval Requests
-                            <span className="ct-badge" style={{ background: '#ef4444', color: '#fff' }}>
-                                {urgentPending.length} pending
-                            </span>
-                        </div>
+                    <div style={{ marginBottom: '20px' }}>
+                    <CollapsibleCard
+                        id="factory-urgent-approvals"
+                        icon="🚨"
+                        title="Urgent Approval Requests"
+                        count={urgentPending.length}
+                        accent="#ef4444"
+                        // These block someone else's work, so they open on their own.
+                        defaultOpen
+                    >
                         <p style={{ fontSize: '13px', color: 'var(--tx-sub)', marginBottom: '14px' }}>
                             These urgent orders are waiting for your approval before sales can confirm them for production.
                         </p>
@@ -1030,6 +1034,7 @@ export default function FactoryIndex({ orders, urgentPending, canAdvance, produc
                                 </div>
                             ))}
                         </div>
+                    </CollapsibleCard>
                     </div>
                 )}
 

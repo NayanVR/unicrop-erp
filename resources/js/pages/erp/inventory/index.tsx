@@ -10,6 +10,7 @@ import { ModalPortal } from '@/components/modal-portal';
 import { matName } from '@/lib/material-name';
 import { fuzzyMatch, isSimilarName } from '@/lib/similar-name';
 import { rankBySearch } from '@/lib/search-rank';
+import CollapsibleCard from '@/components/collapsible-card';
 
 // ── Name helpers ─────────────────────────────────────────────────────────────
 
@@ -1587,11 +1588,16 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
 
             {/* Pending Material/Packaging Approvals — submitted by accountant, awaiting admin sign-off */}
             {(role === 'admin' || role === 'accountant') && pendingMaterials.length > 0 && (
-                <div className="card" style={{ borderLeft: '4px solid #d97706', marginBottom: 16 }}>
-                    <div className="card-title" style={{ marginBottom: 8, color: '#d97706' }}>
-                        ⏳ {role === 'admin' ? 'Pending Approval' : 'Your Pending Requests'}
-                        <span className="ct-badge" style={{ background: '#d97706', color: '#fff' }}>{pendingMaterials.length}</span>
-                    </div>
+                <div style={{ marginBottom: 16 }}>
+                <CollapsibleCard
+                    id="inventory-pending-approval"
+                    icon="⏳"
+                    title={role === 'admin' ? 'Pending Approval' : 'Your Pending Requests'}
+                    count={pendingMaterials.length}
+                    accent="#d97706"
+                    // Someone has to act on these, so they open on their own.
+                    defaultOpen
+                >
                     {role === 'accountant' && (
                         <div style={{ fontSize: 12, color: '#92400e', marginBottom: 8 }}>
                             Waiting for admin approval before these appear in inventory.
@@ -1618,6 +1624,7 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                             </div>
                         ))}
                     </div>
+                </CollapsibleCard>
                 </div>
             )}
 
@@ -1684,15 +1691,18 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                     recipesFor: ((m: RawMaterial) => string[]) | null,
                     productionTarget?: 'bom' | 'filling',
                 ) => items.length > 0 && (
-                    <div className="card" style={{ borderLeft: `4px solid ${accent}` }}>
-                        <div className="card-title" style={{ marginBottom: 8, color: accent }}>
-                            {icon} {title}
-                            <span className="ct-badge" style={{ background: accent, color: '#fff' }}>{items.length}</span>
-                        </div>
+                    <CollapsibleCard
+                        key={title}
+                        id={`inventory-alert-${title}`}
+                        icon={icon}
+                        title={title}
+                        count={items.length}
+                        accent={accent}
+                    >
                         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                             {items.map((m) => renderChip(m, recipesFor ? recipesFor(m) : null, productionTarget))}
                         </div>
-                    </div>
+                    </CollapsibleCard>
                 );
 
                 return (
@@ -1708,8 +1718,8 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
 
             {/* On The Way */}
             {!isSales && role !== 'accountant' && pendingReorders.length > 0 && (
-                <div className="card" style={{ marginBottom: 16 }}>
-                    <div className="card-title" style={{ marginBottom: 8 }}>🚚 On The Way</div>
+                <div style={{ marginBottom: 16 }}>
+                <CollapsibleCard id="inventory-on-the-way" icon="🚚" title="On The Way" count={pendingReorders.length}>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         {pendingReorders.map((r) => (
                             <div
@@ -1737,13 +1747,14 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                             </div>
                         ))}
                     </div>
+                </CollapsibleCard>
                 </div>
             )}
 
             {/* Bill Pending — received, awaiting purchase bill */}
             {!isSales && role !== 'accountant' && billPendingReorders.length > 0 && (
-                <div className="card" style={{ marginBottom: 16 }}>
-                    <div className="card-title" style={{ marginBottom: 8 }}>🧾 Bill Pending</div>
+                <div style={{ marginBottom: 16 }}>
+                <CollapsibleCard id="inventory-bill-pending" icon="🧾" title="Bill Pending" count={billPendingReorders.length}>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         {billPendingReorders.map((r) => (
                             <div
@@ -1771,6 +1782,7 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                             </div>
                         ))}
                     </div>
+                </CollapsibleCard>
                 </div>
             )}
 
