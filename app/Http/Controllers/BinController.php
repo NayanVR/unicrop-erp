@@ -6,6 +6,7 @@ use App\Models\DeletedRecord;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -16,6 +17,20 @@ class BinController extends Controller
 
     public function index(Request $request): Response
     {
+        // Migrations are allowed to fail without taking the site down, so a
+        // page can outrun its own table. Say so plainly instead of throwing
+        // a 500 that tells nobody what to do.
+        if (! Schema::hasTable('deleted_records')) {
+            return Inertia::render('erp/bin/index', [
+                'pageTitle' => 'Bin',
+                'records'   => [],
+                'kinds'     => [],
+                'canManage' => false,
+                'showDays'  => self::SHOW_DAYS,
+                'notReady'  => true,
+            ]);
+        }
+
         $records = DeletedRecord::query()
             ->with('deletedBy:id,name')
             ->where('created_at', '>=', now()->subDays(self::SHOW_DAYS))
@@ -40,6 +55,7 @@ class BinController extends Controller
             'kinds'     => $records->map->kind()->unique()->sort()->values(),
             'canManage' => $this->isAdmin($request),
             'showDays'  => self::SHOW_DAYS,
+            'notReady'  => false,
         ]);
     }
 

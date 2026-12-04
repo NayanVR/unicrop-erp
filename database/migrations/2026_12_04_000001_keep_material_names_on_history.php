@@ -25,6 +25,10 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Rebuilding a large table takes longer than the image's 60-second
+        // default, and being cut off mid-run leaves the rest unapplied.
+        set_time_limit(0);
+
         foreach (self::TABLES as $table) {
             if (! Schema::hasTable($table)) {
                 continue;
@@ -36,15 +40,7 @@ return new class extends Migration
                 });
             }
 
-            // Everything already on file gets the name it has today.
-            DB::table($table)
-                ->whereNull('material_name')
-                ->whereNotNull('raw_material_id')
-                ->update([
-                    'material_name' => DB::raw(
-                        '(select name from raw_materials where raw_materials.id = '.$table.'.raw_material_id)'
-                    ),
-                ]);
+            $this->backfillNames($table);
 
             $this->releaseMaterialKey($table);
         }
@@ -59,6 +55,45 @@ return new class extends Migration
                 });
             }
         }
+    }
+
+    /**
+     * Everything already on file gets the name it has today.
+     *
+     * Joined rather than looked up per row: the stock ledger runs to hundreds
+     * of thousands of rows, and a correlated subquery over it takes long
+     * enough to run the deploy out of time.
+     */
+    private function backfillNames(string $table): void
+    {
+        $lastId = 0;
+
+        // A few thousand rows at a time. The stock ledger runs to hundreds of
+        // thousands, and one statement over all of them holds a lock on a
+        // table the live site is still writing to.
+        do {
+            $ids = DB::table($table)
+                ->whereNull('material_name')
+                ->whereNotNull('raw_material_id')
+                ->where('id', '>', $lastId)
+                ->orderBy('id')
+                ->limit(5000)
+                ->pluck('id');
+
+            if ($ids->isEmpty()) {
+                return;
+            }
+
+            $lastId = $ids->last();
+
+            DB::table($table)
+                ->whereIn('id', $ids)
+                ->update([
+                    'material_name' => DB::raw(
+                        '(select name from raw_materials where raw_materials.id = '.$table.'.raw_material_id)'
+                    ),
+                ]);
+        } while (true);
     }
 
     /**

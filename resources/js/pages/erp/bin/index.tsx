@@ -22,6 +22,8 @@ type PageProps = {
     kinds: string[];
     canManage: boolean;
     showDays: number;
+    /** True when the bin's table has not been created yet. */
+    notReady: boolean;
     flash?: { success?: string; error?: string };
 };
 
@@ -34,7 +36,7 @@ const when = (iso: string | null) => {
 };
 
 export default function BinIndex() {
-    const { records, kinds, canManage, showDays, flash } = usePage<PageProps>().props;
+    const { records, kinds, canManage, showDays, notReady, flash } = usePage<PageProps>().props;
 
     const [search, setSearch] = useState('');
     const [kind, setKind] = useState('');
@@ -82,6 +84,13 @@ export default function BinIndex() {
 
             {flash?.success && <div className="alert-success">{flash.success}</div>}
             {flash?.error && <div className="alert-error">{flash.error}</div>}
+
+            {notReady && (
+                <div className="alert-error">
+                    The bin is not set up on this server yet — its database update has not run.
+                    Run <code>php artisan migrate --force</code> on the server, then reload.
+                </div>
+            )}
 
             <div className="card">
                 <div className="card-toolbar" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

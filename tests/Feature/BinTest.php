@@ -7,6 +7,7 @@ use App\Models\RawMaterial;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -166,3 +167,17 @@ it('keeps the bin away from roles that were not given it', function (string $rol
         ->get('/bin')
         ->assertForbidden();
 })->with(['factory', 'design']);
+
+it('explains itself instead of crashing when its table is missing', function () {
+    $this->actingAs(binUser());
+
+    // As it is on a server where the migration has not run yet.
+    Schema::drop('deleted_records');
+
+    $this->get('/bin')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('erp/bin/index')
+            ->where('notReady', true)
+            ->has('records', 0));
+});

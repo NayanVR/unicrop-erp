@@ -33,10 +33,21 @@ case "$CONTAINER_ROLE" in
         # Seeding is a one-time act, not something a restart repeats.
         # A failed migration must not take the site down with it: serve the
         # previous schema and let someone look, rather than answering 502.
+        # A schema change needs an exclusive lock on the table, and on a busy
+        # database the first attempt can lose that race. One retry costs a few
+        # seconds and saves a deploy.
         echo "Running migrations..."
         if ! php artisan migrate --force; then
-            echo "!! MIGRATIONS FAILED — starting on the existing schema." >&2
-            echo "!! Fix the migration and redeploy; the site is up meanwhile." >&2
+            echo "!! Migrations failed — retrying once in 15s..." >&2
+            sleep 15
+
+            if ! php artisan migrate --force; then
+                echo "!! MIGRATIONS FAILED TWICE — starting on the existing schema." >&2
+                echo "!! Pages needing the new tables will say so. Run" >&2
+                echo "!!   php artisan migrate --force" >&2
+                echo "!! on the server and read the error above." >&2
+                date > storage/logs/migration-failed.marker 2>/dev/null || true
+            fi
         fi
 
         echo "Caching config/routes/views..."
