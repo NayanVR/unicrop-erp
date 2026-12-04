@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RemembersMaterialName;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['raw_material_id', 'qty_ordered', 'unit', 'supplier', 'order_date', 'expected_delivery', 'transport_name', 'lr_number', 'notes', 'status', 'received_at', 'received_by', 'billed_at'])]
+#[Fillable(['raw_material_id', 'material_name', 'qty_ordered', 'unit', 'supplier', 'order_date', 'expected_delivery', 'transport_name', 'lr_number', 'notes', 'status', 'received_at', 'received_by', 'billed_at'])]
 class InventoryReorder extends Model
 {
+    use RemembersMaterialName;
+
     /**
      * @return array<string, string>
      */

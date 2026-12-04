@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RemembersMaterialName;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['raw_material_id', 'user_id', 'godown_id', 'type', 'qty', 'previous_stock', 'new_stock', 'cost_per_unit', 'reference', 'notes', 'mfg_date', 'expiry_date'])]
+#[Fillable(['raw_material_id', 'material_name', 'user_id', 'godown_id', 'type', 'qty', 'previous_stock', 'new_stock', 'cost_per_unit', 'reference', 'notes', 'mfg_date', 'expiry_date'])]
 class InventoryTransaction extends Model
 {
+    use RemembersMaterialName;
+
     /**
      * @return array<string, string>
      */

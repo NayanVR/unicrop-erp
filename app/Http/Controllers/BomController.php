@@ -467,7 +467,9 @@ class BomController extends Controller
                 $mat = $materials->get($i->raw_material_id);
 
                 return [$i->raw_material_id => [
-                    'name'    => $mat?->name ?? "Material #{$i->raw_material_id}",
+                    // The line remembers what the material was called, so a
+                    // change log still reads properly after it is deleted.
+                    'name'    => $mat?->name ?? $i->material_name ?? "Material #{$i->raw_material_id}",
                     'summary' => self::num($i->qty_per_batch)
                         .' '.($i->unit ?: $mat?->unit)
                         .($i->base_potency ? ' @ '.self::num($i->base_potency).'%' : ''),

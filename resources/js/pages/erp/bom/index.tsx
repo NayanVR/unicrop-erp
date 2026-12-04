@@ -9,7 +9,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
 import SearchableSelect from '@/components/searchable-select';
-import { matName } from '@/lib/material-name';
+import { lineMaterial, matName } from '@/lib/material-name';
 import { fuzzyMatch, isSimilarName } from '@/lib/similar-name';
 import { rankBySearch } from '@/lib/search-rank';
 import { recencyOf } from '@/lib/recency';
@@ -30,7 +30,10 @@ type RawMaterial = {
 
 type BomItem = {
     id?: number;
-    raw_material_id: number;
+    /** Null once the material it pointed at was deleted. */
+    raw_material_id: number | null;
+    /** What the material was called when this line was written. */
+    material_name?: string | null;
     qty_per_batch: string | number;
     base_potency?: string | number | null;
     unit?: string | null;
@@ -966,6 +969,7 @@ export default function BomIndex({ boms, materials, categories, productionRuns }
                                             const mat = item.raw_material ?? materials.find((m) => m.id === item.raw_material_id);
                                             // Rows the last edit touched, while the Updated badge is still showing
                                             const touched = recencyOf(bom.created_at, bom.updated_at)?.kind === 'updated'
+                                                && item.raw_material_id !== null
                                                 && changedItemIds(bom.last_changes).has(item.raw_material_id);
                                             const matUnit = mat?.unit ?? '';
                                             const itemUnit = item.unit || matUnit;
@@ -983,7 +987,10 @@ export default function BomIndex({ boms, materials, categories, productionRuns }
                                                     } : {}),
                                                 }}>
                                                     <span style={{ color: sufficient ? 'var(--tx-body)' : 'var(--danger)', flex: 1 }}>
-                                                        {mat?.name ?? `Material #${item.raw_material_id}`}
+                                                        {lineMaterial(item).label}
+                                                        {lineMaterial(item).gone && (
+                                                            <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>
+                                                        )}
                                                     </span>
                                                     <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                                                         {(() => {
@@ -1556,7 +1563,10 @@ export default function BomIndex({ boms, materials, categories, productionRuns }
                                         return (
                                             <div key={i} style={{ padding: '7px 12px', borderBottom: i < runTarget.items.length - 1 ? '1px solid var(--border)' : undefined, fontSize: 13 }}>
                                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                                                <span style={{ flex: 1, color: ok ? 'var(--tx-body)' : '#dc2626' }}>{mat?.name ?? `Material #${item.raw_material_id}`}</span>
+                                                <span style={{ flex: 1, color: ok ? 'var(--tx-body)' : '#dc2626' }}>
+                                                    {lineMaterial(item).label}
+                                                    {lineMaterial(item).gone && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>}
+                                                </span>
                                                 {hasAssay ? (
                                                     <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
                                                         <span style={{ fontSize: 11, color: 'var(--tx-muted)' }}>assay</span>

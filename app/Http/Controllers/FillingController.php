@@ -374,7 +374,9 @@ class FillingController extends Controller
                 $mat = $materials->get($i->raw_material_id);
 
                 return [$i->raw_material_id => [
-                    'name'    => $mat?->name ?? "Material #{$i->raw_material_id}",
+                    // The line remembers what the material was called, so a
+                    // change log still reads properly after it is deleted.
+                    'name'    => $mat?->name ?? $i->material_name ?? "Material #{$i->raw_material_id}",
                     'summary' => rtrim(rtrim(number_format((float) $i->qty_per_unit, 3, '.', ''), '0'), '.')
                         .' '.($i->unit ?: $mat?->unit),
                 ]];

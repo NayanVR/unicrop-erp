@@ -7,7 +7,7 @@ import type { Auth } from '@/types/auth';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
-import { matName } from '@/lib/material-name';
+import { lineMaterial, matName } from '@/lib/material-name';
 import { fuzzyMatch, isSimilarName } from '@/lib/similar-name';
 import { rankBySearch } from '@/lib/search-rank';
 import CollapsibleCard from '@/components/collapsible-card';
@@ -1737,7 +1737,7 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                                 onMouseEnter={(e) => (e.currentTarget.style.boxShadow = '0 2px 8px #bfdbfe')}
                                 onMouseLeave={(e) => (e.currentTarget.style.boxShadow = 'none')}
                             >
-                                <div style={{ fontWeight: 700, color: '#1e40af' }}>{matName(r.raw_material) || '—'}</div>
+                                <div style={{ fontWeight: 700, color: '#1e40af' }}>{lineMaterial(r).label}{lineMaterial(r).gone && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>}</div>
                                 <div style={{ color: '#6b7280', marginTop: 2 }}>
                                     {fmt(r.qty_ordered)} {r.unit}
                                     {r.supplier ? ` · ${r.supplier}` : ''}
@@ -1767,7 +1767,7 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                                     fontSize: 13,
                                 }}
                             >
-                                <div style={{ fontWeight: 700, color: '#92400e' }}>{matName(r.raw_material) || '—'}</div>
+                                <div style={{ fontWeight: 700, color: '#92400e' }}>{lineMaterial(r).label}{lineMaterial(r).gone && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>}</div>
                                 <div style={{ color: '#6b7280', marginTop: 2 }}>
                                     {fmt(r.qty_ordered)} {r.unit}
                                     {r.supplier ? ` · ${r.supplier}` : ''}
@@ -2187,7 +2187,7 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                                         return (
                                             <tr key={t.id}>
                                                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(t.created_at)}</td>
-                                                <td>{matName(t.raw_material) || '—'}</td>
+                                                <td>{lineMaterial(t).label}{lineMaterial(t).gone && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>}</td>
                                                 <td>
                                                     <span className={badgeMap[t.type] ?? 'badge gray'}>
                                                         {t.type.charAt(0).toUpperCase() + t.type.slice(1)}
@@ -2331,7 +2331,7 @@ export default function InventoryIndex({ materials, pendingMaterials, recentTran
                                 <tbody>
                                     {reorders.map((r) => (
                                         <tr key={r.id}>
-                                            <td>{matName(r.raw_material) || '—'}</td>
+                                            <td>{lineMaterial(r).label}{lineMaterial(r).gone && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>}</td>
                                             <td>{fmt(r.qty_ordered)} {r.unit}</td>
                                             <td>{r.supplier ?? '—'}</td>
                                             <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.order_date)}</td>

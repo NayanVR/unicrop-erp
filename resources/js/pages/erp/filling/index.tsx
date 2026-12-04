@@ -1,5 +1,5 @@
 import SearchableSelect from '@/components/searchable-select';
-import { matName } from '@/lib/material-name';
+import { lineMaterial, matName } from '@/lib/material-name';
 import { fuzzyMatch } from '@/lib/similar-name';
 import { rankBySearch } from '@/lib/search-rank';
 import RecencyBadge, { changedItemIds, type ChangeLog } from '@/components/recency-badge';
@@ -620,7 +620,8 @@ export default function FillingIndex({ recipes, materials, finishedGoodMaterials
                                                     } : {}),
                                                 }}>
                                                     <span style={{ color: sufficient ? 'var(--tx-body)' : 'var(--danger)', flex: 1 }}>
-                                                        {matName(mat) || `Material #${item.raw_material_id}`}
+                                                        {lineMaterial(item).label}
+                                                        {lineMaterial(item).gone && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>}
                                                         {(mat?.dim_l || mat?.dim_w || mat?.dim_h) && (
                                                             <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--tx-muted)', fontWeight: 400 }}>
                                                                 📐 {[mat.dim_l, mat.dim_w, mat.dim_h].map((d) => d != null && Number(d) > 0 ? Number(d) : '?').join(' × ')} mm
@@ -956,7 +957,10 @@ export default function FillingIndex({ recipes, materials, finishedGoodMaterials
                                         const ok       = inStock >= neededInMatUnit;
                                         return (
                                             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', borderBottom: i < runTarget.items.length - 1 ? '1px solid var(--border)' : undefined, fontSize: 13, gap: 8 }}>
-                                                <span style={{ flex: 1, color: ok ? 'var(--tx-body)' : '#dc2626' }}>{matName(mat) || `Material #${item.raw_material_id}`}</span>
+                                                <span style={{ flex: 1, color: ok ? 'var(--tx-body)' : '#dc2626' }}>
+                                                    {lineMaterial(item).label}
+                                                    {lineMaterial(item).gone && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#b91c1c', background: '#fee2e2', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }} title="This material is no longer in inventory">deleted</span>}
+                                                </span>
                                                 <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                                                     {formatQty(needed)} {normalizeUnitDisplay(itemUnit)}
                                                     {!ok && <span style={{ marginLeft: 8, fontSize: 11, color: '#dc2626', background: '#fee2e2', padding: '1px 6px', borderRadius: 8 }}>⚠ short</span>}
