@@ -3,12 +3,20 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\GoesToTheBin;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FinishedGood extends Model
 {
     use BelongsToCompany;
+    use GoesToTheBin;
+
+    /** @inheritDoc */
+    public function binSummary(): ?string
+    {
+        return trim((string) $this->packing_size) ?: null;
+    }
 
     protected $fillable = [
         'product_id',

@@ -43,6 +43,7 @@ class Policy extends Model
             'admin.settings',
             'rate-calculator.view',
             'price-list.view',
+            'bin.view',
             'finished-goods.manage',
             'design.manage',
             'design.gallery.manage',

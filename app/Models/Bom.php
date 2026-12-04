@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\GoesToTheBin;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,13 @@ use App\Models\RawMaterial;
 class Bom extends Model
 {
     use BelongsToCompany;
+    use GoesToTheBin;
+
+    /** @inheritDoc */
+    public function binSummary(): ?string
+    {
+        return 'Batch '.$this->batch_size.' '.$this->batch_unit;
+    }
 
     /**
      * @return array<string, string>

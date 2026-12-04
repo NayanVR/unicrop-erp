@@ -218,6 +218,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
+    // The bin — what was deleted, by whom, and when.
+    Route::middleware(['role:bin.view'])->group(function () {
+        Route::get('bin', [\App\Http\Controllers\BinController::class, 'index'])->name('bin.index');
+
+        Route::middleware('role:admin.settings')->group(function () {
+            Route::post('bin/{record}/restore', [\App\Http\Controllers\BinController::class, 'restore'])->name('bin.restore');
+            Route::delete('bin/{record}', [\App\Http\Controllers\BinController::class, 'destroy'])->name('bin.destroy');
+        });
+    });
+
     // In-app notifications (JSON API, no Inertia)
     Route::get('erp/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('erp/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');

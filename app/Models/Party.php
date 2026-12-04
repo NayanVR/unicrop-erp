@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\GoesToTheBin;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Party extends Model
 {
     use BelongsToCompany;
+    use GoesToTheBin;
+
+    /** @inheritDoc */
+    public function binSummary(): ?string
+    {
+        return trim(($this->type ?: 'party').($this->city ? ' · '.$this->city : ''));
+    }
 
     protected $fillable = [
         'created_by',

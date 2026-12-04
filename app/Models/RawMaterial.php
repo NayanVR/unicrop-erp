@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\GoesToTheBin;
 use App\Services\CurrentCompany;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class RawMaterial extends Model
 {
     use BelongsToCompany;
+    use GoesToTheBin;
+
+    /** @inheritDoc */
+    public function binSummary(): ?string
+    {
+        return trim(($this->category ?: 'Uncategorized').' · '.$this->stock_qty.' '.$this->unit);
+    }
 
     /**
      * Always loaded so display_name never costs an extra query per material.

@@ -2,11 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GoesToTheBin;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UnitTransfer extends Model
 {
+    use GoesToTheBin;
+
+    /** @inheritDoc */
+    public function binSummary(): ?string
+    {
+        return trim($this->item_name.' · '.$this->from_unit.' → '.$this->to_unit);
+    }
+
     protected $fillable = [
         'created_by',
         'order_number',

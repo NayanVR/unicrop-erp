@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\GoesToTheBin;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +29,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CompanyAsset extends Model
 {
     use BelongsToCompany;
+    use GoesToTheBin;
+
+    /** @inheritDoc */
+    public function binSummary(): ?string
+    {
+        return trim($this->category.' · '.$this->quantity.' '.$this->unit);
+    }
 
     /** Suggested in the editor; anything else typed in is kept as it is. */
     public const CATEGORIES = [
