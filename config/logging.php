@@ -74,6 +74,10 @@ return [
             'path' => storage_path('logs/errors.log'),
             'level' => 'error',
             'days' => env('LOG_ERROR_DAYS', 30),
+            // Writable by whoever comes next: artisan run as root inside the
+            // container creates the day's file as root, and php-fpm could
+            // then no longer append to it.
+            'permission' => 0666,
             'replace_placeholders' => true,
         ],
 

@@ -58,22 +58,32 @@ return Application::configure(basePath: dirname(__DIR__))
         // validation, sign-in prompts — so what arrives here is a real
         // failure. ErrorLoggingTest holds that guarantee in place.
         $exceptions->report(function (Throwable $e): void {
-            $request = request();
-            $user    = $request?->user();
+            // Writing this down must never be able to break the page. If the
+            // file cannot be opened — the wrong owner after an artisan run as
+            // root, a full disk — throwing here would itself be reported, and
+            // that report would throw again: every page answering 500 with a
+            // wall of the same message. The default channel still carries the
+            // failure, so losing the copy costs little.
+            try {
+                $request = request();
+                $user    = $request?->user();
 
-            Log::channel('errors')->error($e->getMessage(), [
-                'exception' => $e::class,
-                'at'        => $e->getFile().':'.$e->getLine(),
-                'url'       => $request?->fullUrl(),
-                'method'    => $request?->method(),
-                'user'      => $user?->id,
-                'user_name' => $user?->name,
-                'company'   => app(CurrentCompany::class)->id(),
-                'ip'        => $request?->ip(),
-                'trace'     => collect($e->getTrace())
-                    ->take(8)
-                    ->map(fn ($f) => ($f['file'] ?? '?').':'.($f['line'] ?? '?'))
-                    ->all(),
-            ]);
+                Log::channel('errors')->error($e->getMessage(), [
+                    'exception' => $e::class,
+                    'at'        => $e->getFile().':'.$e->getLine(),
+                    'url'       => $request?->fullUrl(),
+                    'method'    => $request?->method(),
+                    'user'      => $user?->id,
+                    'user_name' => $user?->name,
+                    'company'   => app(CurrentCompany::class)->id(),
+                    'ip'        => $request?->ip(),
+                    'trace'     => collect($e->getTrace())
+                        ->take(8)
+                        ->map(fn ($f) => ($f['file'] ?? '?').':'.($f['line'] ?? '?'))
+                        ->all(),
+                ]);
+            } catch (Throwable) {
+                // A logger cannot ask for help. Let it go.
+            }
         });
     })->create();

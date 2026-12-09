@@ -12,6 +12,10 @@ mkdir -p \
 chown -R www-data:www-data storage
 chmod -R 775 storage
 
+# Logs are appended to by php-fpm and by anyone running artisan in here,
+# which is often root. Keep them writable by both.
+chmod -R 666 storage/logs/*.log 2>/dev/null || true
+
 case "$CONTAINER_ROLE" in
     queue)
         echo "Starting queue worker..."

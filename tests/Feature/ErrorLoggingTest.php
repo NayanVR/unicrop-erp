@@ -88,3 +88,28 @@ it('stays quiet for the refusals that are not failures', function (Throwable $e)
     'unauthorised' => fn () => new AuthenticationException('please sign in'),
     'validation'   => fn () => ValidationException::withMessages(['name' => 'required']),
 ]);
+
+it('still serves the page when the log file cannot be written', function () {
+    // What happened on the server: artisan was run as root, the day's error
+    // file was created owned by root, and php-fpm could no longer append to
+    // it. Throwing there was reported in turn, and that report threw again,
+    // so every page answered 500 with the same message repeated endlessly.
+    // /dev/null is a file, so nothing can be opened beneath it.
+    config(['logging.channels.errors' => [
+        'driver' => 'single',
+        'path'   => '/dev/null/no-such-place/errors.log',
+        'level'  => 'error',
+    ]]);
+
+    $user = loggingUser();
+
+    Route::middleware('web')->get('/__still_up', function () {
+        report(new RuntimeException('something went wrong'));
+
+        return 'still up';
+    });
+
+    $this->actingAs($user)->get('/__still_up')
+        ->assertOk()
+        ->assertSee('still up');
+});
