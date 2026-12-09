@@ -218,6 +218,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
+    // Keys for an outside assistant, and what it has been doing.
+    Route::middleware(['role:admin.settings'])->group(function () {
+        Route::get('ai-access', [\App\Http\Controllers\AiAccessController::class, 'index'])->name('ai-access.index');
+        Route::post('ai-access', [\App\Http\Controllers\AiAccessController::class, 'store'])->name('ai-access.store');
+        Route::patch('ai-access/{aiToken}', [\App\Http\Controllers\AiAccessController::class, 'update'])->name('ai-access.update');
+        Route::delete('ai-access/{aiToken}', [\App\Http\Controllers\AiAccessController::class, 'destroy'])->name('ai-access.destroy');
+    });
+
     // The bin — what was deleted, by whom, and when.
     Route::middleware(['role:bin.view'])->group(function () {
         Route::get('bin', [\App\Http\Controllers\BinController::class, 'index'])->name('bin.index');

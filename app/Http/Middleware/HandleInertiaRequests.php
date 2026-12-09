@@ -52,6 +52,8 @@ class HandleInertiaRequests extends Middleware
                 'error'   => fn () => $request->session()->get('error'),
                 // A password handed back once after it is set, never stored.
                 'new_password' => fn () => $request->session()->get('new_password'),
+                // An assistant key, handed back once when it is made.
+                'new_ai_key' => fn () => $request->session()->get('new_ai_key'),
             ],
             'auth' => [
                 'user' => $user ? [

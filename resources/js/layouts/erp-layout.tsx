@@ -1,6 +1,7 @@
 import { useAppearance } from '@/hooks/use-appearance';
 import { useDraggableModals } from '@/hooks/use-draggable-modals';
 import { dashboard, logout } from '@/routes';
+import { index as aiAccessIndex } from '@/routes/ai-access';
 import { index as assetsIndex } from '@/routes/assets';
 import { index as binIndex } from '@/routes/bin';
 import { index as bomIndex } from '@/routes/bom';
@@ -72,6 +73,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'users', label: 'User Management', icon: '👥', href: usersIndex() },
         { id: 'companies', label: 'Companies', icon: '🏬', href: companiesIndex() },
         { id: 'policies', label: 'Policies', icon: '🛡️', href: policiesIndex() },
+        { id: 'ai-access', label: 'AI Access', icon: '🤖', href: aiAccessIndex() },
         { id: 'bin', label: 'Bin', icon: '🗑️', href: binIndex() },
         { id: 'settings', label: 'Settings', icon: '⚙️', href: settingsIndex() },
     ],

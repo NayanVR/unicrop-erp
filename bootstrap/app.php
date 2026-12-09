@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateAiToken;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -23,13 +24,21 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('web')
                 ->prefix('api/v1')
                 ->group(base_path('routes/api.php'));
+
+            // The assistant's tools: a key in the header, no session, no CSRF.
+            // Not routes/ai.php — laravel/mcp claims that name and loads it
+            // itself, which would register every route here a second time
+            // without the prefix.
+            Route::prefix('api/ai')
+                ->group(base_path('routes/ai-tools.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->alias([
-            'role' => EnsureUserHasRole::class,
+            'role'     => EnsureUserHasRole::class,
+            'ai.token' => AuthenticateAiToken::class,
         ]);
 
         $middleware->web(append: [
