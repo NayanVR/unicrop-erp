@@ -29,6 +29,8 @@ type PageProps = {
     users: { id: number; name: string }[];
     allAbilities: Record<string, string>;
     schemaUrl: string;
+    /** True when the keys table has not been created on this server yet. */
+    notReady: boolean;
     flash?: {
         success?: string;
         error?: string;
@@ -42,7 +44,7 @@ const when = (iso: string | null) =>
     }) : '—';
 
 export default function AiAccessIndex() {
-    const { tokens, activity, users, allAbilities, schemaUrl, flash } = usePage<PageProps>().props;
+    const { tokens, activity, users, allAbilities, schemaUrl, notReady, flash } = usePage<PageProps>().props;
 
     const [showForm, setShowForm] = useState(false);
 
@@ -82,6 +84,13 @@ export default function AiAccessIndex() {
 
             {flash?.success && <div className="alert-success">{flash.success}</div>}
             {flash?.error && <div className="alert-error">{flash.error}</div>}
+
+            {notReady && (
+                <div className="alert-error">
+                    AI Access is not set up on this server yet — its database update has not run.
+                    Run <code>php artisan migrate --force</code> on the server, then reload.
+                </div>
+            )}
 
             {flash?.new_ai_key && (
                 <div className="alert-success" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

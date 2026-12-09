@@ -10,6 +10,7 @@ use App\Models\RawMaterial;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -292,4 +293,19 @@ it('leaves the order page alone', function () {
     $user = aiUser('admin');
 
     $this->actingAs($user)->get('/orders/create')->assertOk();
+});
+
+it('explains itself instead of crashing when its table is missing', function () {
+    $this->actingAs(aiUser('admin'));
+
+    // As it is on a server where the migration has not run yet.
+    Schema::drop('ai_requests');
+    Schema::drop('ai_tokens');
+
+    $this->get('/ai-access')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('erp/ai-access/index')
+            ->where('notReady', true)
+            ->has('tokens', 0));
 });

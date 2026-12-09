@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,6 +19,20 @@ class AiAccessController extends Controller
     public function index(Request $request): Response
     {
         $companyId = app(CurrentCompany::class)->id();
+
+        // Migrations are allowed to fail without taking the site down, so a
+        // page can outrun its own tables. Say so instead of throwing.
+        if (! Schema::hasTable('ai_tokens')) {
+            return Inertia::render('erp/ai-access/index', [
+                'pageTitle'    => 'AI Access',
+                'tokens'       => [],
+                'activity'     => [],
+                'users'        => [],
+                'allAbilities' => AiToken::ABILITIES,
+                'schemaUrl'    => rtrim(config('app.url'), '/').'/api/ai/openapi.json',
+                'notReady'     => true,
+            ]);
+        }
 
         return Inertia::render('erp/ai-access/index', [
             'pageTitle' => 'AI Access',
@@ -61,6 +76,7 @@ class AiAccessController extends Controller
             'allAbilities' => AiToken::ABILITIES,
             // Where to point Open WebUI.
             'schemaUrl'    => rtrim(config('app.url'), '/').'/api/ai/openapi.json',
+            'notReady'     => false,
         ]);
     }
 

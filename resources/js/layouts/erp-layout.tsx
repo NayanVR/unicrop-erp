@@ -4,6 +4,7 @@ import { dashboard, logout } from '@/routes';
 import { index as aiAccessIndex } from '@/routes/ai-access';
 import { index as assetsIndex } from '@/routes/assets';
 import { index as binIndex } from '@/routes/bin';
+import { migrate as systemMigrate } from '@/routes/system';
 import { index as bomIndex } from '@/routes/bom';
 import { index as designIndex } from '@/routes/design';
 import { index as galleryIndex } from '@/routes/design/gallery';
@@ -37,6 +38,11 @@ type PageProps = {
     auth: Auth;
     pageTitle?: string;
     pendingApprovalsCount?: number;
+    /** Database updates written but not applied. Only admins are told. */
+    pendingMigrations?: number;
+    flash?: {
+        migration_result?: { ok: boolean; left: number; output: string };
+    };
 };
 
 const NAV_DEFS: Record<string, NavItem[]> = {
@@ -164,7 +170,9 @@ type NotificationItem = {
 };
 
 export default function ErpLayout({ children }: { children: React.ReactNode }) {
-    const { auth, pageTitle, pendingApprovalsCount } = usePage<PageProps>().props;
+    const { auth, pageTitle, pendingApprovalsCount, pendingMigrations, flash } = usePage<PageProps>().props;
+    const [migrating, setMigrating] = useState(false);
+    const migrationResult = flash?.migration_result;
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const [timeLabel, setTimeLabel] = useState('');
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -410,7 +418,54 @@ export default function ErpLayout({ children }: { children: React.ReactNode }) {
                     </div>
                 </div>
 
-                <div className="content-area">{children}</div>
+                <div className="content-area">
+                    {!!pendingMigrations && (
+                        <div className="alert-error" style={{ marginBottom: 14 }} role="alert">
+                            <strong>
+                                {pendingMigrations} database update{pendingMigrations === 1 ? '' : 's'} waiting.
+                            </strong>{' '}
+                            Pages that need them say they are not set up until these run.
+                            <button
+                                type="button"
+                                className="btn-secondary"
+                                style={{ marginLeft: 10 }}
+                                disabled={migrating}
+                                onClick={() => {
+                                    setMigrating(true);
+                                    router.post(systemMigrate().url, {}, {
+                                        preserveScroll: true,
+                                        onFinish: () => setMigrating(false),
+                                    });
+                                }}
+                            >
+                                {migrating ? 'Running…' : 'Run them now'}
+                            </button>
+                        </div>
+                    )}
+
+                    {migrationResult && (
+                        <div
+                            className={migrationResult.ok ? 'alert-success' : 'alert-error'}
+                            style={{ marginBottom: 14 }}
+                            role="alert"
+                        >
+                            <strong>
+                                {migrationResult.ok
+                                    ? 'Database updates applied.'
+                                    : `Database updates failed — ${migrationResult.left} still waiting.`}
+                            </strong>
+                            {!!migrationResult.output && (
+                                <pre style={{
+                                    marginTop: 8, marginBottom: 0, whiteSpace: 'pre-wrap',
+                                    fontSize: 12, maxHeight: 280, overflow: 'auto',
+                                }}>
+                                    {migrationResult.output}
+                                </pre>
+                            )}
+                        </div>
+                    )}
+                    {children}
+                </div>
             </div>
 
             {/* ── Persistent notification panel (bottom-right) ── */}

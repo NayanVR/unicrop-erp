@@ -218,6 +218,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
+    // Applying database updates from the admin's own screen, for when
+    // nobody has shell access to the container.
+    Route::middleware(['role:admin.settings', 'throttle:6,1'])
+        ->post('system/migrate', [\App\Http\Controllers\SystemController::class, 'migrate'])
+        ->name('system.migrate');
+
     // Keys for an outside assistant, and what it has been doing.
     Route::middleware(['role:admin.settings'])->group(function () {
         Route::get('ai-access', [\App\Http\Controllers\AiAccessController::class, 'index'])->name('ai-access.index');

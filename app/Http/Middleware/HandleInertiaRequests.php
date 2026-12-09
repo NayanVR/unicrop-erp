@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\CurrentCompany;
+use App\Services\PendingMigrations;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -54,7 +55,15 @@ class HandleInertiaRequests extends Middleware
                 'new_password' => fn () => $request->session()->get('new_password'),
                 // An assistant key, handed back once when it is made.
                 'new_ai_key' => fn () => $request->session()->get('new_ai_key'),
+                // What `migrate` said when an admin ran it from the banner.
+                'migration_result' => fn () => $request->session()->get('migration_result'),
             ],
+            // Database updates written but not applied. Shown to admins on
+            // every page, because the alternative is finding out through a
+            // 500 on whichever page needed the new table.
+            'pendingMigrations' => fn () => $user?->roles->first()?->slug === 'admin'
+                ? count(PendingMigrations::names())
+                : 0,
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,
