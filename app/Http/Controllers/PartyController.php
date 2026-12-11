@@ -165,11 +165,25 @@ class PartyController extends Controller
             'default_transport_type' => 'nullable|in:transport,courier',
             'default_transport_id'   => 'nullable|integer|exists:transports,id',
             'destination'            => 'nullable|string|max:255',
+            'credit_limit'           => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'credit_days'            => ['nullable', 'integer', 'min:0', 'max:365'],
+            'credit_policy'          => ['nullable', 'in:warn,block'],
+            'temp_credit_limit'      => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'temp_credit_expires_on' => ['nullable', 'date', 'required_with:temp_credit_limit'],
         ]);
 
         $panCardFile = $request->file('pan_card_file');
         unset($data['pan_card_file']);
         $data['created_by'] = $request->user()?->id;
+
+        $data = $this->applyCreditFields($request, $data);
+
+        // A new customer pays in advance. Credit is granted afterwards, by
+        // somebody who may grant it, rather than being the starting point.
+        if (! array_key_exists('credit_limit', $data) || $data['credit_limit'] === null) {
+            $data['credit_limit']  = 0;
+            $data['credit_policy'] = 'block';
+        }
 
         $party = Party::create($data);
 
@@ -202,10 +216,17 @@ class PartyController extends Controller
             'default_transport_type' => 'nullable|in:transport,courier',
             'default_transport_id'   => 'nullable|integer|exists:transports,id',
             'destination'            => 'nullable|string|max:255',
+            'credit_limit'           => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'credit_days'            => ['nullable', 'integer', 'min:0', 'max:365'],
+            'credit_policy'          => ['nullable', 'in:warn,block'],
+            'temp_credit_limit'      => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'temp_credit_expires_on' => ['nullable', 'date', 'required_with:temp_credit_limit'],
         ]);
 
         $panCardFile = $request->file('pan_card_file');
         unset($data['pan_card_file']);
+
+        $data = $this->applyCreditFields($request, $data, $party);
 
         if ($panCardFile) {
             if ($party->pan_card_path) {
@@ -218,6 +239,36 @@ class PartyController extends Controller
         $party->update($data);
 
         return redirect()->back()->with('success', 'Party updated.');
+    }
+
+    /**
+     * Credit terms are not part of adding a customer. Anyone may create a
+     * party; only someone with credit.manage may say what they may owe, so
+     * the fields are dropped from the payload for everybody else rather
+     * than quietly trusted.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyCreditFields(Request $request, array $data, ?Party $party = null): array
+    {
+        $mayGrantCredit = $request->user()?->can('credit.manage') ?? false;
+
+        if (! $mayGrantCredit) {
+            return collect($data)->except(Party::CREDIT_FIELDS)->all();
+        }
+
+        // Only stamp who set it when something about it actually changed.
+        $changed = collect(Party::CREDIT_FIELDS)
+            ->filter(fn ($field) => array_key_exists($field, $data))
+            ->contains(fn ($field) => (string) ($party?->{$field} ?? '') !== (string) ($data[$field] ?? ''));
+
+        if ($changed) {
+            $data['credit_set_by'] = $request->user()?->id;
+            $data['credit_set_at'] = now();
+        }
+
+        return $data;
     }
 
     public function showPanCard(Party $party): StreamedResponse

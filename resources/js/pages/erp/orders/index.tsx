@@ -750,19 +750,31 @@ export default function OrdersIndex({ orders, deletedOrders = [], currentUserId,
         setConfirmStep('design');
     };
 
-    const doConfirmFactory = () => {
+    // Set when a confirm is stopped by the customer's credit limit, so the
+    // reason can be shown and, for whoever may grant credit, overridden.
+    const [creditBlock, setCreditBlock] = useState<string | null>(null);
+    const [overrideReason, setOverrideReason] = useState('');
+    const mayGrantCredit = userRole === 'admin';
+
+    const doConfirmFactory = (reason = '') => {
         if (!confirmTarget) return;
         const targetId = confirmTarget.id;
         setSubmitting(true);
-        router.post(ordersConfirm(targetId).url, {}, {
+        router.post(ordersConfirm(targetId).url, reason ? { credit_override_reason: reason } : {}, {
             preserveScroll: true,
             preserveState: true,
             onSuccess: (page) => {
                 const freshOrders = (page.props.orders as Order[]) ?? orders;
                 const fresh = freshOrders.find((o) => o.id === targetId);
                 if (fresh?.status === 'confirmed') {
+                    setCreditBlock(null);
+                    setOverrideReason('');
                     advanceToDesign();
                 } else {
+                    // The server says why; a credit stop reads differently
+                    // from the other reasons an order cannot be confirmed.
+                    const message = (page.props.flash as { error?: string } | undefined)?.error ?? null;
+                    setCreditBlock(message);
                     setSubmitting(false);
                 }
             },
@@ -1075,11 +1087,44 @@ export default function OrdersIndex({ orders, deletedOrders = [], currentUserId,
                                             <button type="button" className="btn-secondary" onClick={() => setConfirmStep('payment')} disabled={submitting}>
                                                 ← Back
                                             </button>
+                                            {creditBlock && (
+                                                <div className="alert-error" style={{ flexBasis: '100%', marginBottom: 10, textAlign: 'left' }}>
+                                                    <strong>Credit limit reached.</strong>
+                                                    <div style={{ marginTop: 4 }}>{creditBlock}</div>
+                                                    {mayGrantCredit ? (
+                                                        <div style={{ marginTop: 10 }}>
+                                                            <label style={{ fontSize: 12, fontWeight: 600 }}>
+                                                                Approve anyway — say why, it goes on record
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                value={overrideReason}
+                                                                onChange={(e) => setOverrideReason(e.target.value)}
+                                                                placeholder="e.g. Cheque in hand, clearing Monday"
+                                                                style={{ width: '100%', marginTop: 4 }}
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                className="btn-secondary"
+                                                                style={{ marginTop: 8 }}
+                                                                disabled={submitting || overrideReason.trim() === ''}
+                                                                onClick={() => doConfirmFactory(overrideReason.trim())}
+                                                            >
+                                                                Approve and confirm
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <div style={{ marginTop: 6, fontSize: 12 }}>
+                                                            Ask someone who may grant credit to approve this, or take payment first.
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
                                             <div style={{ display: 'flex', gap: 8 }}>
                                             <button type="button" className="btn-secondary" onClick={closeConfirm} disabled={submitting}>
                                                 Cancel
                                             </button>
-                                            <button type="button" className="btn-primary" onClick={doConfirmFactory} disabled={submitting}>
+                                            <button type="button" className="btn-primary" onClick={() => doConfirmFactory()} disabled={submitting}>
                                                 {submitting ? 'Sending…' : '✓ Send to Factory →'}
                                             </button>
                                             </div>

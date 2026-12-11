@@ -6,12 +6,14 @@ use App\Events\ErpActivity;
 use App\Http\Requests\StoreOrderRequest;
 use App\Http\Requests\UpdateOrderRequest;
 use App\Models\BankAccount;
+use App\Models\CreditOverride;
 use App\Models\DesignOrder;
 use App\Models\InventoryTransaction;
 use App\Models\Order;
 use App\Models\OrderAttachment;
 use App\Models\OrderPayment;
 use App\Models\PackingSize;
+use App\Services\CreditControl;
 use App\Models\Party;
 use App\Models\ProductFillingConfig;
 use App\Models\ProductPhoto;
@@ -427,6 +429,37 @@ class OrderController extends Controller
         }
 
         $user = $request->user();
+
+        // Credit: how much this customer would owe once this order counts.
+        $order->loadMissing('party');
+        $credit = CreditControl::check($order);
+
+        if ($credit['reason'] !== null) {
+            $override = trim((string) $request->input('credit_override_reason'));
+
+            if ($credit['blocking'] && $override === '') {
+                return redirect()->back()
+                    ->with('error', $credit['reason'])
+                    ->with('credit_block', $credit + ['order_id' => $order->id]);
+            }
+
+            if ($override !== '') {
+                // Going past the limit is somebody's decision to make, and
+                // it is recorded as theirs.
+                abort_unless($user?->can('credit.manage'), 403);
+
+                CreditOverride::create([
+                    'company_id'      => $order->company_id,
+                    'order_id'        => $order->id,
+                    'party_id'        => $order->party_id,
+                    'approved_by'     => $user?->id,
+                    'credit_limit'    => $credit['limit'],
+                    'exposure_before' => $credit['exposure'],
+                    'order_amount'    => $credit['order_amount'],
+                    'reason'          => mb_substr($override, 0, 500),
+                ]);
+            }
+        }
 
         DB::transaction(function () use ($order, $user) {
             $order->update([

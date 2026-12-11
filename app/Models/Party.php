@@ -35,13 +35,33 @@ class Party extends Model
         'pincode',
         'notes',
         'is_active',
+        'credit_limit',
+        'credit_days',
+        'credit_policy',
+        'temp_credit_limit',
+        'temp_credit_expires_on',
+        'credit_set_by',
+        'credit_set_at',
         'default_transport_type',
         'default_transport_id',
         'destination',
     ];
 
     protected $casts = [
-        'is_active' => 'boolean',
+        'is_active'              => 'boolean',
+        'credit_limit'           => 'decimal:2',
+        'temp_credit_limit'      => 'decimal:2',
+        'temp_credit_expires_on' => 'date',
+        'credit_set_at'          => 'datetime',
+    ];
+
+    /** Fields only someone with credit.manage may set. */
+    public const CREDIT_FIELDS = [
+        'credit_limit',
+        'credit_days',
+        'credit_policy',
+        'temp_credit_limit',
+        'temp_credit_expires_on',
     ];
 
     protected $appends = ['pan_card_url'];

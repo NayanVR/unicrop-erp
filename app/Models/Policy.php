@@ -48,6 +48,7 @@ class Policy extends Model
             'design.manage',
             'design.gallery.manage',
             'parties.manage',
+            'credit.manage',
             'suppliers.manage',
             'party-ledger.view',
             'products.manage',

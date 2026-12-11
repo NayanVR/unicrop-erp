@@ -78,6 +78,14 @@ class Order extends Model
     /**
      * @return HasMany<OrderItem>
      */
+    /**
+     * @return BelongsTo<Party, Order>
+     */
+    public function party(): BelongsTo
+    {
+        return $this->belongsTo(Party::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);

@@ -83,6 +83,12 @@ type Party = {
     default_transport_type: 'transport' | 'courier' | null;
     default_transport_id: number | null;
     destination: string | null;
+    credit_limit?: number | string | null;
+    credit_days?: number | null;
+    credit_policy?: 'warn' | 'block' | null;
+    temp_credit_limit?: number | string | null;
+    temp_credit_expires_on?: string | null;
+    outstanding_due?: number | null;
     documents_count: number;
     product_rates: PartyProduct[];
     purchased_products?: PurchasedProduct[];
@@ -127,12 +133,20 @@ const defaultPartyForm = {
     default_transport_type: '' as '' | 'transport' | 'courier',
     default_transport_id: '' as '' | number,
     destination: '',
+    credit_limit: '' as string,
+    credit_days: '' as string,
+    credit_policy: 'block' as 'warn' | 'block',
+    temp_credit_limit: '' as string,
+    temp_credit_expires_on: '' as string,
 };
 
 export default function PartiesIndex() {
     const { parties, partyPhotos, stats, transports, couriers, defaultFilter, pageTitle, flash } = usePage<PageProps>().props;
     const { auth } = usePage<{ auth: Auth }>().props;
     const role = auth.user?.role ?? auth.user?.roles?.[0]?.slug ?? '';
+    // Credit terms are not part of adding a customer: anyone may create a
+    // party, only an authorised person may say what they may owe.
+    const mayGrantCredit = role === 'admin';
     const isSales = role === 'sales';
 
     // pageTitle is only set on the Supplier / Vendor page; the plain Parties page has none
@@ -243,7 +257,12 @@ export default function PartiesIndex() {
 
     const openEdit = (p: Party) => {
         setEditing(p);
-        setData({ name: p.name, customer_name: p.customer_name ?? '', type: p.type, gst_no: p.gst_no ?? '', pan_no: p.pan_no ?? '', phone: p.phone ?? '', email: p.email ?? '', address: p.address ?? '', city: p.city ?? '', state: p.state ?? '', pincode: p.pincode ?? '', notes: p.notes ?? '', default_transport_type: p.default_transport_type ?? '', default_transport_id: p.default_transport_id ?? '', destination: p.destination ?? '' });
+        setData({ name: p.name, customer_name: p.customer_name ?? '', type: p.type, gst_no: p.gst_no ?? '', pan_no: p.pan_no ?? '', phone: p.phone ?? '', email: p.email ?? '', address: p.address ?? '', city: p.city ?? '', state: p.state ?? '', pincode: p.pincode ?? '', notes: p.notes ?? '', default_transport_type: p.default_transport_type ?? '', default_transport_id: p.default_transport_id ?? '', destination: p.destination ?? '',
+            credit_limit: p.credit_limit != null ? String(p.credit_limit) : '',
+            credit_days: p.credit_days != null ? String(p.credit_days) : '',
+            credit_policy: p.credit_policy ?? 'block',
+            temp_credit_limit: p.temp_credit_limit != null ? String(p.temp_credit_limit) : '',
+            temp_credit_expires_on: p.temp_credit_expires_on ? String(p.temp_credit_expires_on).slice(0, 10) : '' });
         setShowModal(true);
     };
 
@@ -614,6 +633,74 @@ export default function PartiesIndex() {
                                 <input value={data.destination} onChange={(e) => setData('destination', e.target.value)} placeholder="e.g. Hyderabad" />
                                 <span style={{ fontSize: '11px', color: 'var(--tx-muted)' }}>Auto-fills on new orders for this party</span>
                             </div>
+
+                            {mayGrantCredit && data.type !== 'supplier' && (
+                                <div style={{ marginTop: 6, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                                    <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 2 }}>Credit</div>
+                                    <p style={{ fontSize: 11, color: 'var(--tx-muted)', marginTop: 0, marginBottom: 10 }}>
+                                        A new customer starts on advance payment. Leave the limit empty to place
+                                        no restriction at all; set 0 to keep them on advance.
+                                    </p>
+
+                                    <div className="form-grid">
+                                        <div className="form-group">
+                                            <label>Credit limit (₹)</label>
+                                            <input
+                                                type="number" min="0" step="1"
+                                                value={data.credit_limit}
+                                                onChange={(e) => setData('credit_limit', e.target.value)}
+                                                placeholder="e.g. 10000"
+                                            />
+                                            {errors.credit_limit && <span className="field-error">{errors.credit_limit}</span>}
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Credit days</label>
+                                            <input
+                                                type="number" min="0" max="365"
+                                                value={data.credit_days}
+                                                onChange={(e) => setData('credit_days', e.target.value)}
+                                                placeholder="e.g. 30"
+                                            />
+                                            <span style={{ fontSize: 11, color: 'var(--tx-muted)' }}>
+                                                An unpaid order older than this stops further orders
+                                            </span>
+                                        </div>
+                                        <div className="form-group">
+                                            <label>When the limit is reached</label>
+                                            <select
+                                                value={data.credit_policy}
+                                                onChange={(e) => setData('credit_policy', e.target.value as 'warn' | 'block')}
+                                            >
+                                                <option value="block">Block the order</option>
+                                                <option value="warn">Only warn</option>
+                                            </select>
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Temporary limit (₹)</label>
+                                            <input
+                                                type="number" min="0" step="1"
+                                                value={data.temp_credit_limit}
+                                                onChange={(e) => setData('temp_credit_limit', e.target.value)}
+                                                placeholder="season only"
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Temporary limit until</label>
+                                            <input
+                                                type="date"
+                                                value={data.temp_credit_expires_on}
+                                                onChange={(e) => setData('temp_credit_expires_on', e.target.value)}
+                                            />
+                                            <span style={{ fontSize: 11, color: 'var(--tx-muted)' }}>
+                                                After this date the normal limit applies again, on its own
+                                            </span>
+                                            {errors.temp_credit_expires_on && (
+                                                <span className="field-error">{errors.temp_credit_expires_on}</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                             </div>
                             <div className="modal-actions" style={{ padding: '16px 24px 20px', marginTop: 0 }}>
                                 <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
