@@ -59,6 +59,8 @@ class DeletedRecord extends Model
         InventoryCategory::class => 'Inventory Category',
         UnitTransfer::class      => 'Unit Transfer',
         FinishedGood::class      => 'Finished Good',
+        LabParameter::class      => 'Lab Parameter',
+        RndTrial::class          => 'R&D Trial',
     ];
 
     /** @var array<int, class-string> */
@@ -70,5 +72,6 @@ class DeletedRecord extends Model
         Godown::class,
         InventoryCategory::class,
         FinishedGood::class,
+        LabParameter::class,
     ];
 }

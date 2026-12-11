@@ -19,6 +19,7 @@ class Role extends Model
     public const FACTORY    = 'factory';
     public const DESIGN     = 'design';
     public const ACCOUNTANT = 'accountant';
+    public const LAB        = 'lab';
 
     /**
      * @return array<int, array{slug: string, name: string}>
@@ -31,6 +32,7 @@ class Role extends Model
             ['slug' => self::FACTORY,    'name' => 'Factory'],
             ['slug' => self::DESIGN,     'name' => 'Design'],
             ['slug' => self::ACCOUNTANT, 'name' => 'Accounts'],
+            ['slug' => self::LAB,        'name' => 'Lab & R&D'],
         ];
     }
 
