@@ -18,6 +18,8 @@ import { index as productsIndex } from '@/routes/products';
 import { index as companiesIndex } from '@/routes/companies';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as priceListIndex } from '@/routes/price-list';
+import { index as labParametersIndex } from '@/routes/lab/parameters';
+import { index as labSpecsIndex } from '@/routes/lab/specs';
 import { index as rateCalcIndex } from '@/routes/rate-calculator';
 import { index as settingsIndex } from '@/routes/settings';
 import { index as unitTransferIndex } from '@/routes/unit-transfer';
@@ -80,6 +82,8 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'companies', label: 'Companies', icon: '🏬', href: companiesIndex() },
         { id: 'policies', label: 'Policies', icon: '🛡️', href: policiesIndex() },
         { id: 'ai-access', label: 'AI Access', icon: '🤖', href: aiAccessIndex() },
+        { id: 'lab-parameters', label: 'Test Parameters', icon: '🔬', href: labParametersIndex() },
+        { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
         { id: 'bin', label: 'Bin', icon: '🗑️', href: binIndex() },
         { id: 'settings', label: 'Settings', icon: '⚙️', href: settingsIndex() },
     ],
@@ -105,6 +109,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'bom', label: 'Bill of Materials', icon: '⚗️', href: bomIndex() },
         { id: 'products', label: 'Products', icon: '🏷️', href: productsIndex() },
         { id: 'inventory', label: 'Inventory', icon: '🗄️', href: inventoryIndex() },
+        { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
         { id: 'users', label: 'Factory Users', icon: '👥', href: usersIndex() },
     ],
     design: [
@@ -112,6 +117,12 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'all-orders', label: 'My Design Orders', icon: '📋', href: ordersIndex() },
         { id: 'design-orders', label: 'Design Work', icon: '🎨', href: designIndex() },
         { id: 'photo-gallery', label: 'Product Gallery', icon: '📷', href: galleryIndex() },
+    ],
+    lab: [
+        { id: 'dashboard', label: 'Dashboard', icon: '🌾', href: dashboard() },
+        { id: 'lab-parameters', label: 'Test Parameters', icon: '🔬', href: labParametersIndex() },
+        { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
+        { id: 'inventory', label: 'Inventory', icon: '🗄️', href: inventoryIndex() },
     ],
     accountant: [
         { id: 'acct-dashboard', label: 'Dashboard', icon: '📊', href: dashboard() },

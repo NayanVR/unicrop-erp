@@ -232,6 +232,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('ai-access/{aiToken}', [\App\Http\Controllers\AiAccessController::class, 'destroy'])->name('ai-access.destroy');
     });
 
+    // The lab: what can be measured, and what each thing must come out at.
+    Route::middleware(['role:lab.view'])->group(function () {
+        Route::get('lab/parameters', [\App\Http\Controllers\LabParameterController::class, 'index'])->name('lab.parameters.index');
+        Route::get('lab/specs', [\App\Http\Controllers\LabSpecController::class, 'index'])->name('lab.specs.index');
+
+        Route::middleware('role:lab.manage')->group(function () {
+            Route::post('lab/parameters', [\App\Http\Controllers\LabParameterController::class, 'store'])->name('lab.parameters.store');
+            Route::patch('lab/parameters/{parameter}', [\App\Http\Controllers\LabParameterController::class, 'update'])->name('lab.parameters.update');
+            Route::delete('lab/parameters/{parameter}', [\App\Http\Controllers\LabParameterController::class, 'destroy'])->name('lab.parameters.destroy');
+
+            Route::post('lab/specs', [\App\Http\Controllers\LabSpecController::class, 'store'])->name('lab.specs.store');
+            Route::patch('lab/specs/{spec}', [\App\Http\Controllers\LabSpecController::class, 'update'])->name('lab.specs.update');
+            Route::post('lab/specs/{spec}/activate', [\App\Http\Controllers\LabSpecController::class, 'activate'])->name('lab.specs.activate');
+            Route::delete('lab/specs/{spec}', [\App\Http\Controllers\LabSpecController::class, 'destroy'])->name('lab.specs.destroy');
+        });
+    });
+
     // The bin — what was deleted, by whom, and when.
     Route::middleware(['role:bin.view'])->group(function () {
         Route::get('bin', [\App\Http\Controllers\BinController::class, 'index'])->name('bin.index');
