@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -97,6 +98,56 @@ return new class extends Migration
     }
 
     /**
+     * Rows pointing at a material that is already gone.
+     *
+     * These are from before the key existed, or from a run where it was
+     * dropped. MySQL will not put the new key on while one of them is there
+     * (errno 1452) and the whole migration run stops behind it. Letting the
+     * pointer go is exactly what `on delete set null` would have done to these
+     * rows had the key been there, so nothing is lost that the key would have
+     * kept — and the row itself, with its name and its numbers, stays.
+     *
+     * The name cannot be looked up for these: the material record is gone. So
+     * the row is marked as a deleted material rather than left blank, which is
+     * what the screens read to say "(deleted)".
+     */
+    private function releaseOrphans(string $table): void
+    {
+        // Grouped by the material they point at: there are only ever a handful
+        // of deleted materials, however many rows mention them.
+        $missingIds = DB::table($table)
+            ->leftJoin('raw_materials', 'raw_materials.id', '=', $table.'.raw_material_id')
+            ->whereNotNull($table.'.raw_material_id')
+            ->whereNull('raw_materials.id')
+            ->distinct()
+            ->pluck($table.'.raw_material_id');
+
+        if ($missingIds->isEmpty()) {
+            return;
+        }
+
+        $released = 0;
+
+        foreach ($missingIds as $materialId) {
+            // Written one statement at a time so it stays the same on MySQL
+            // and SQLite, without a driver-specific string concatenation.
+            DB::table($table)
+                ->where('raw_material_id', $materialId)
+                ->whereNull('material_name')
+                ->update(['material_name' => 'Material #'.$materialId]);
+
+            $released += DB::table($table)
+                ->where('raw_material_id', $materialId)
+                ->update(['raw_material_id' => null]);
+        }
+
+        Log::warning(
+            "Released {$released} row(s) in {$table} that pointed at a raw material which no longer "
+            .'exists. The rows are kept and now read as a deleted material.'
+        );
+    }
+
+    /**
      * Swap the cascading key for one that simply lets go, leaving the row and
      * its remembered name behind.
      */
@@ -120,6 +171,9 @@ return new class extends Migration
         Schema::table($table, function (Blueprint $blueprint) {
             $blueprint->unsignedBigInteger('raw_material_id')->nullable()->change();
         });
+
+        // Only once the column can hold a null, and before the new key goes on.
+        $this->releaseOrphans($table);
 
         Schema::table($table, function (Blueprint $blueprint) {
             $blueprint->foreign('raw_material_id')
