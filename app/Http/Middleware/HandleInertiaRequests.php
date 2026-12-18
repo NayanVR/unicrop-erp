@@ -57,6 +57,9 @@ class HandleInertiaRequests extends Middleware
                 'new_ai_key' => fn () => $request->session()->get('new_ai_key'),
                 // What `migrate` said when an admin ran it from the banner.
                 'migration_result' => fn () => $request->session()->get('migration_result'),
+                // What the last party-list import did, so the page can list
+                // the names that are worth a second look.
+                'party_import' => fn () => $request->session()->get('party_import'),
             ],
             // Database updates written but not applied. Shown to admins on
             // every page, because the alternative is finding out through a

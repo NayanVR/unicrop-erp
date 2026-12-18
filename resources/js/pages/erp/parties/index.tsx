@@ -6,6 +6,8 @@ import {
     update as partyUpdate,
 } from '@/routes/parties';
 import { destroy as docDestroy, upload as docUpload } from '@/routes/parties/documents';
+import { importMethod as partyImport } from '@/routes/parties';
+import CollapsibleCard from '@/components/collapsible-card';
 import { rankBySearch } from '@/lib/search-rank';
 import { store as productPhotoStore } from '@/routes/parties/product-photo';
 import {
@@ -105,7 +107,20 @@ type PageProps = {
     couriers: Transport[];
     defaultFilter?: 'all' | 'customer' | 'supplier' | 'both';
     pageTitle?: string;
-    flash?: { success?: string; error?: string };
+    flash?: {
+        success?: string;
+        error?: string;
+        /** What the last spreadsheet import did, for the panel under the toolbar. */
+        party_import?: {
+            read: number;
+            added: number;
+            filled: number;
+            unchanged: number;
+            repeats: number;
+            same_name_different_gst: string[];
+            shared_gst: string[];
+        };
+    };
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -142,6 +157,7 @@ const defaultPartyForm = {
 
 export default function PartiesIndex() {
     const { parties, partyPhotos, stats, transports, couriers, defaultFilter, pageTitle, flash } = usePage<PageProps>().props;
+    const partyImportResult = flash?.party_import;
     const { auth } = usePage<{ auth: Auth }>().props;
     const role = auth.user?.role ?? auth.user?.roles?.[0]?.slug ?? '';
     // Credit terms are not part of adding a customer: anyone may create a
@@ -180,6 +196,32 @@ export default function PartiesIndex() {
     // ── Refs ───────────────────────────────────────────────────────────────
     const docFileRef    = useRef<HTMLInputElement>(null);
     const photoFileRef  = useRef<HTMLInputElement>(null);
+    const importFileRef = useRef<HTMLInputElement>(null);
+    const [importing, setImporting] = useState(false);
+
+    /**
+     * Send the chosen file straight up. Nothing already on file is
+     * overwritten, so there is no confirmation to sit through — the result
+     * says what it did, and the panel above lists anything worth a look.
+     */
+    const runImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setImporting(true);
+        router.post(
+            partyImport().url,
+            { file },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onFinish: () => {
+                    setImporting(false);
+                    if (importFileRef.current) importFileRef.current.value = '';
+                },
+            },
+        );
+    };
     const panFileRef    = useRef<HTMLInputElement>(null);
 
     // ── Forms ──────────────────────────────────────────────────────────────
@@ -449,11 +491,67 @@ export default function PartiesIndex() {
         <>
             <div className="page-header">
                 {!pageTitle && <h1 className="page-title">Parties</h1>}
-                <button className="btn-primary" style={pageTitle ? { marginLeft: 'auto' } : undefined} onClick={openAdd}>+ Add {entityLabel}</button>
+                <div style={{ display: 'flex', gap: 10, marginLeft: 'auto', alignItems: 'center' }}>
+                    <input
+                        ref={importFileRef}
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        style={{ display: 'none' }}
+                        onChange={runImport}
+                    />
+                    <button
+                        className="btn-secondary"
+                        onClick={() => importFileRef.current?.click()}
+                        disabled={importing}
+                        title="Bring a party list in from an Excel file or CSV"
+                    >
+                        {importing ? 'Importing…' : '⬆ Import from Excel'}
+                    </button>
+                    <button className="btn-primary" onClick={openAdd}>+ Add {entityLabel}</button>
+                </div>
             </div>
 
             {flash?.success && <div className="alert-success">{flash.success}</div>}
             {flash?.error && <div className="alert-error">{flash.error}</div>}
+
+            {partyImportResult && (partyImportResult.shared_gst.length > 0 || partyImportResult.same_name_different_gst.length > 0) && (
+                <div style={{ marginBottom: 14 }}>
+                    <CollapsibleCard
+                        id="party-import-review"
+                        icon="⚠️"
+                        title="Names worth checking after the import"
+                        count={partyImportResult.shared_gst.length + partyImportResult.same_name_different_gst.length}
+                        accent="#b45309"
+                    >
+                        {partyImportResult.shared_gst.length > 0 && (
+                            <>
+                                <p style={{ fontSize: 13, color: 'var(--tx-muted)', marginBottom: 8 }}>
+                                    These pairs share a GST number, so they may be one firm spelled two ways.
+                                    Both were kept — merge them by hand if they are the same.
+                                </p>
+                                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.8 }}>
+                                    {partyImportResult.shared_gst.map((pair) => (
+                                        <li key={pair}>{pair}</li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+
+                        {partyImportResult.same_name_different_gst.length > 0 && (
+                            <>
+                                <p style={{ fontSize: 13, color: 'var(--tx-muted)', margin: '14px 0 8px' }}>
+                                    These names appeared twice under different GST numbers, so both were kept.
+                                </p>
+                                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.8 }}>
+                                    {partyImportResult.same_name_different_gst.map((name) => (
+                                        <li key={name}>{name}</li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+                    </CollapsibleCard>
+                </div>
+            )}
 
             <div className="stats-grid">
                 <div className="stat-card"><div className="stat-value">{stats.total}</div><div className="stat-label">Total</div></div>

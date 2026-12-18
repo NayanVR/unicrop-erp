@@ -12,6 +12,7 @@ use App\Models\RawMaterial;
 use App\Models\Role;
 use App\Models\Transport;
 use App\Services\LowStockAlertService;
+use App\Services\PartyImport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -285,6 +286,91 @@ class PartyController extends Controller
         $party->delete();
 
         return redirect()->back()->with('success', 'Party deleted.');
+    }
+
+    /**
+     * Bring a party list in from a spreadsheet.
+     *
+     * Deliberately additive: a party already on file keeps everything it has
+     * and only gains what it was missing, and nobody's credit terms are
+     * touched. So running the same file twice adds nothing the second time,
+     * and a file that is missing a column cannot blank one out.
+     */
+    public function import(Request $request, PartyImport $import): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'max:20480', 'mimes:xlsx,xls,csv,txt'],
+        ], [
+            'file.mimes' => 'Upload the list as an Excel file (.xlsx) or a CSV.',
+        ]);
+
+        $file = $request->file('file');
+
+        // A few thousand rows of inserts outlast the default limit.
+        set_time_limit(0);
+
+        try {
+            $read = $import->read($file->getRealPath(), $file->getClientOriginalExtension());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()->with('error', 'That file could not be read. Save it as .xlsx or .csv and try again.');
+        }
+
+        if ($read['rows'] === []) {
+            return redirect()->back()->with(
+                'error',
+                'No party names found in that file. It needs a heading row with a "Party Name" column.',
+            );
+        }
+
+        $result = $import->import($read['rows'], $request->user()?->id);
+
+        return redirect()->back()
+            ->with('success', $this->importSummary($result))
+            ->with('party_import', $result);
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     */
+    private function importSummary(array $result): string
+    {
+        $parts = ["Read {$result['read']} rows from the file."];
+
+        $parts[] = $result['added'] === 0
+            ? 'No new parties — every one was already on file.'
+            : "Added {$result['added']} new ".($result['added'] === 1 ? 'party' : 'parties').'.';
+
+        if ($result['filled'] > 0) {
+            $parts[] = "Filled in missing details on {$result['filled']} existing ".
+                ($result['filled'] === 1 ? 'party' : 'parties').'.';
+        }
+
+        if (($result['unchanged'] ?? 0) > 0) {
+            $parts[] = "{$result['unchanged']} were already on file with nothing to add.";
+        }
+
+        if ($result['repeats'] > 0) {
+            $parts[] = "Skipped {$result['repeats']} ".
+                ($result['repeats'] === 1 ? 'repeat' : 'repeats').' of a name already in the same file.';
+        }
+
+        $clashes = $result['same_name_different_gst'] ?? [];
+
+        if ($clashes !== []) {
+            $parts[] = 'Kept both of '.count($clashes).' '.(count($clashes) === 1 ? 'name that appears' : 'names that appear').
+                ' twice under different GST numbers.';
+        }
+
+        $shared = $result['shared_gst'] ?? [];
+
+        if ($shared !== []) {
+            $parts[] = count($shared).' '.(count($shared) === 1 ? 'pair of names shares' : 'pairs of names share').
+                ' a GST number — listed below, and kept separate until you say they are the same firm.';
+        }
+
+        return implode(' ', $parts);
     }
 
     public function uploadDocument(Request $request, Party $party): RedirectResponse

@@ -315,6 +315,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['role:parties.manage'])->group(function () {
         Route::get('parties', [PartyController::class, 'index'])->name('parties.index');
         Route::post('parties', [PartyController::class, 'store'])->name('parties.store');
+        Route::post('parties/import', [PartyController::class, 'import'])->name('parties.import');
         Route::patch('parties/{party}', [PartyController::class, 'update'])->name('parties.update');
         Route::delete('parties/{party}', [PartyController::class, 'destroy'])->name('parties.destroy');
         Route::post('parties/{party}/documents', [PartyController::class, 'uploadDocument'])->name('parties.documents.upload');
