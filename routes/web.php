@@ -268,6 +268,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
+    // The certificate that goes to the customer. Sales need the document
+    // without needing the lab, so it is its own permission.
+    Route::middleware(['role:lab.coa'])->group(function () {
+        Route::get('lab/batches/{batch}/coa', [\App\Http\Controllers\LabCoaController::class, 'download'])->name('lab.batches.coa');
+    });
+
     // Releasing a batch is a separate authority from running the lab.
     Route::middleware(['role:lab.release'])->group(function () {
         Route::post('lab/batches/{batch}/decide', [\App\Http\Controllers\LabBatchController::class, 'decide'])->name('lab.batches.decide');

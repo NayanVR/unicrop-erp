@@ -1,4 +1,5 @@
 import {
+    coa as batchCoa,
     decide as batchDecide,
     destroy as batchDestroy,
     incoming as batchIncoming,
@@ -109,6 +110,8 @@ type Batch = {
     tests: Test[];
     comparison: ComparisonRow[];
     spec_parameters: SpecParameter[];
+    /** Why a certificate cannot be issued, or null when it can. */
+    coa_refusal: string | null;
 };
 
 type Awaiting = {
@@ -135,6 +138,7 @@ type PageProps = {
     subjects: Record<string, Option[]>;
     canManage: boolean;
     canRelease: boolean;
+    canIssueCoa: boolean;
     summary: { quarantine: number; released: number; rejected: number; hold: number; untested: number };
     flash?: { success?: string; error?: string };
     errors: Record<string, string>;
@@ -193,11 +197,12 @@ function Reading({ side }: { side: Side }) {
 }
 
 export default function LabBatches() {
-    const { batches, awaiting, statuses, purposes, subjects, canManage, canRelease, summary, flash, errors } =
+    const { batches, awaiting, statuses, purposes, subjects, canManage, canRelease, canIssueCoa, summary, flash, errors } =
         usePage<PageProps>().props;
 
     const [coaFor, setCoaFor] = useState<Batch | null>(null);
     const [sendingOut, setSendingOut] = useState<Batch | null>(null);
+    const [certifying, setCertifying] = useState<Batch | null>(null);
 
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState('');
@@ -670,11 +675,25 @@ export default function LabBatches() {
                                 })
                             )}
 
-                            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
                                 {canRelease && (
                                     <button className="btn-xs btn-teal" onClick={() => setDeciding(batch)}>
                                         Release / reject / hold
                                     </button>
+                                )}
+                                {canIssueCoa && (
+                                    batch.coa_refusal === null ? (
+                                        <button className="btn-xs" onClick={() => setCertifying(batch)}>
+                                            📄 Certificate of Analysis
+                                        </button>
+                                    ) : (
+                                        <span
+                                            style={{ fontSize: 12, color: 'var(--tx-muted)', maxWidth: 420 }}
+                                            title={batch.coa_refusal}
+                                        >
+                                            No certificate: {batch.coa_refusal}
+                                        </span>
+                                    )
                                 )}
                                 {canManage && (
                                     <button
@@ -730,6 +749,10 @@ export default function LabBatches() {
 
             {sendingOut && (
                 <SendOut batch={sendingOut} errors={errors} onClose={() => setSendingOut(null)} />
+            )}
+
+            {certifying && (
+                <IssueCoa batch={certifying} onClose={() => setCertifying(null)} />
             )}
         </>
     );
@@ -1254,6 +1277,60 @@ function SendOut({
                             <button type="submit" className="btn-primary" disabled={busy}>
                                 {busy ? 'Saving…' : 'Record it'}
                             </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </ModalPortal>
+    );
+}
+
+/**
+ * Who the certificate is being issued to.
+ *
+ * Asked for rather than assumed: the same batch goes to several customers, and
+ * each wants their own name on the paper.
+ */
+function IssueCoa({ batch, onClose }: { batch: Batch; onClose: () => void }) {
+    const [issuedTo, setIssuedTo] = useState('');
+
+    const url = issuedTo.trim()
+        ? `${batchCoa(batch.id).url}?for=${encodeURIComponent(issuedTo.trim())}`
+        : batchCoa(batch.id).url;
+
+    return (
+        <ModalPortal>
+            <div className="modal-overlay open" onClick={onClose}>
+                <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
+                    <div className="modal-header">
+                        <h2>Certificate of Analysis</h2>
+                        <button className="modal-close" onClick={onClose}>✕</button>
+                    </div>
+
+                    <form
+                        className="modal-form"
+                        onSubmit={(e) => { e.preventDefault(); window.location.href = url; onClose(); }}
+                    >
+                        <p style={{ fontSize: 13, color: 'var(--tx-muted)', marginBottom: 12 }}>
+                            For batch <strong>{batch.batch_number}</strong> of {batch.subject_name}, from our
+                            own bench. A supplier's certificate and an outside lab's report are not printed
+                            on it.
+                        </p>
+
+                        <div className="form-group">
+                            <label>Issued to</label>
+                            <input
+                                type="text"
+                                autoFocus
+                                value={issuedTo}
+                                onChange={(e) => setIssuedTo(e.target.value)}
+                                placeholder="The customer's name — leave blank for a general copy"
+                            />
+                        </div>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="btn-primary">Download</button>
                         </div>
                     </form>
                 </div>

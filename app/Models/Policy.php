@@ -52,6 +52,7 @@ class Policy extends Model
             'lab.view',
             'lab.manage',
             'lab.release',
+            'lab.coa',
             'rnd.manage',
             'suppliers.manage',
             'party-ledger.view',
@@ -81,12 +82,14 @@ class Policy extends Model
                 'parties.manage',
                 'party-ledger.view',
                 'products.manage',
+                'lab.coa',
             ],
             Role::LAB => [
                 'orders.print',
                 'inventory.view',
                 'lab.view',
                 'lab.manage',
+                'lab.coa',
                 'rnd.manage',
             ],
             Role::FACTORY => [
@@ -98,6 +101,7 @@ class Policy extends Model
                 'finished-goods.manage',
                 'products.manage',
                 'lab.view',
+                'lab.coa',
             ],
             Role::DESIGN => [
                 'orders.view',

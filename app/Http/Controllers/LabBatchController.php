@@ -64,6 +64,7 @@ class LabBatchController extends Controller
             'subjects'   => $this->subjectOptions(),
             'canManage'  => self::canManage($user),
             'canRelease' => self::canRelease($user),
+            'canIssueCoa' => LabCoaController::canIssue($user),
             'summary'    => [
                 'quarantine' => $rows->where('status', LabBatch::QUARANTINE)->count(),
                 'released'   => $rows->where('status', LabBatch::RELEASED)->count(),
@@ -246,6 +247,9 @@ class LabBatchController extends Controller
             'tested'          => $tests->where('origin', LabTest::IN_HOUSE)->isNotEmpty(),
             'verdict'         => $latest?->verdict,
             'comparison'      => $testing->comparison($batch),
+            // Why a certificate cannot be issued, so the screen says the same
+            // thing the download would.
+            'coa_refusal'     => LabCoaController::refusal($batch),
             // The parameters a certificate is filled in against, before any
             // test exists to key the readings by.
             'spec_parameters' => ($spec?->limits ?? collect())->map(fn ($limit) => [
