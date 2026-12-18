@@ -237,7 +237,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('lab/parameters', [\App\Http\Controllers\LabParameterController::class, 'index'])->name('lab.parameters.index');
         Route::get('lab/specs', [\App\Http\Controllers\LabSpecController::class, 'index'])->name('lab.specs.index');
 
+        Route::get('lab/batches', [\App\Http\Controllers\LabBatchController::class, 'index'])->name('lab.batches.index');
+
         Route::middleware('role:lab.manage')->group(function () {
+            Route::post('lab/batches', [\App\Http\Controllers\LabBatchController::class, 'store'])->name('lab.batches.store');
+            Route::post('lab/batches/incoming', [\App\Http\Controllers\LabBatchController::class, 'storeIncoming'])->name('lab.batches.incoming');
+            Route::patch('lab/batches/{batch}', [\App\Http\Controllers\LabBatchController::class, 'update'])->name('lab.batches.update');
+            Route::delete('lab/batches/{batch}', [\App\Http\Controllers\LabBatchController::class, 'destroy'])->name('lab.batches.destroy');
+
+            Route::post('lab/batches/{batch}/samples', [\App\Http\Controllers\LabTestController::class, 'storeSample'])->name('lab.samples.store');
+            Route::delete('lab/samples/{sample}', [\App\Http\Controllers\LabTestController::class, 'destroySample'])->name('lab.samples.destroy');
+
+            Route::post('lab/batches/{batch}/tests', [\App\Http\Controllers\LabTestController::class, 'store'])->name('lab.tests.store');
+            Route::patch('lab/tests/{test}', [\App\Http\Controllers\LabTestController::class, 'update'])->name('lab.tests.update');
+            Route::post('lab/tests/{test}/readings', [\App\Http\Controllers\LabTestController::class, 'addReading'])->name('lab.tests.readings');
+            Route::delete('lab/tests/{test}', [\App\Http\Controllers\LabTestController::class, 'destroy'])->name('lab.tests.destroy');
+
             Route::post('lab/parameters', [\App\Http\Controllers\LabParameterController::class, 'store'])->name('lab.parameters.store');
             Route::patch('lab/parameters/{parameter}', [\App\Http\Controllers\LabParameterController::class, 'update'])->name('lab.parameters.update');
             Route::delete('lab/parameters/{parameter}', [\App\Http\Controllers\LabParameterController::class, 'destroy'])->name('lab.parameters.destroy');
@@ -247,6 +262,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('lab/specs/{spec}/activate', [\App\Http\Controllers\LabSpecController::class, 'activate'])->name('lab.specs.activate');
             Route::delete('lab/specs/{spec}', [\App\Http\Controllers\LabSpecController::class, 'destroy'])->name('lab.specs.destroy');
         });
+    });
+
+    // Releasing a batch is a separate authority from running the lab.
+    Route::middleware(['role:lab.release'])->group(function () {
+        Route::post('lab/batches/{batch}/decide', [\App\Http\Controllers\LabBatchController::class, 'decide'])->name('lab.batches.decide');
     });
 
     // The bin — what was deleted, by whom, and when.

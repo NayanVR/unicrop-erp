@@ -1,0 +1,860 @@
+import {
+    decide as batchDecide,
+    destroy as batchDestroy,
+    incoming as batchIncoming,
+    store as batchStore,
+} from '@/routes/lab/batches';
+import { store as sampleStore } from '@/routes/lab/samples';
+import { store as testStore, update as testUpdate } from '@/routes/lab/tests';
+import { router, usePage } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
+import { ModalPortal } from '@/components/modal-portal';
+import CollapsibleCard from '@/components/collapsible-card';
+import SearchableSelect from '@/components/searchable-select';
+import { rankBySearch } from '@/lib/search-rank';
+
+type Result = {
+    id: number;
+    parameter_name: string;
+    unit: string | null;
+    value_number: number | null;
+    value_text: string | null;
+    min_value: number | null;
+    max_value: number | null;
+    is_critical: boolean;
+    verdict: string;
+};
+
+type Test = {
+    id: number;
+    origin: string;
+    origin_label: string;
+    status: string;
+    verdict: string | null;
+    lab_sample_id: number | null;
+    completed_at: string | null;
+    remarks: string | null;
+    results: Result[];
+};
+
+type Sample = {
+    id: number;
+    sample_code: string;
+    purpose: string;
+    purpose_label: string;
+    drawn_at: string | null;
+    location: string | null;
+};
+
+type Batch = {
+    id: number;
+    batch_number: string;
+    subject_name: string;
+    subject_type: string;
+    subject_id: number | null;
+    source: string;
+    quantity: number | null;
+    unit: string | null;
+    manufactured_on: string | null;
+    expires_on: string | null;
+    expired: boolean;
+    vendor_name: string | null;
+    status: string;
+    status_label: string;
+    decision_note: string | null;
+    decided_by: string | null;
+    decided_at: string | null;
+    notes: string | null;
+    tested: boolean;
+    verdict: string | null;
+    samples: Sample[];
+    tests: Test[];
+};
+
+type Awaiting = {
+    id: number;
+    material_name: string;
+    raw_material_id: number | null;
+    qty: number;
+    unit: string | null;
+    vendor_name: string | null;
+    bill_number: string | null;
+    bill_date: string | null;
+    manufactured_on: string | null;
+    expires_on: string | null;
+};
+
+type Option = { value: number; label: string };
+
+type PageProps = {
+    batches: Batch[];
+    awaiting: Awaiting[];
+    statuses: Record<string, string>;
+    purposes: Record<string, string>;
+    subjects: Record<string, Option[]>;
+    canManage: boolean;
+    canRelease: boolean;
+    summary: { quarantine: number; released: number; rejected: number; hold: number; untested: number };
+    flash?: { success?: string; error?: string };
+    errors: Record<string, string>;
+};
+
+const STATUS_COLOR: Record<string, { bg: string; fg: string }> = {
+    quarantine: { bg: '#fef9c3', fg: '#854d0e' },
+    released:   { bg: '#dcfce7', fg: '#15803d' },
+    rejected:   { bg: '#fee2e2', fg: '#b91c1c' },
+    hold:       { bg: '#ffedd5', fg: '#9a3412' },
+};
+
+const VERDICT_COLOR: Record<string, { bg: string; fg: string }> = {
+    pass:       { bg: '#dcfce7', fg: '#15803d' },
+    fail:       { bg: '#fee2e2', fg: '#b91c1c' },
+    not_judged: { bg: '#f1f5f9', fg: '#475569' },
+};
+
+/** The badge colours as the style attribute wants them. */
+const verdictStyle = (verdict: string | null) => {
+    const colour = VERDICT_COLOR[verdict ?? 'not_judged'] ?? VERDICT_COLOR.not_judged;
+
+    return { background: colour.bg, color: colour.fg };
+};
+
+const verdictLabel = (verdict: string | null, short = false) =>
+    verdict === 'pass' ? (short ? 'Pass' : 'Passed')
+        : verdict === 'fail' ? (short ? 'Fail' : 'Failed')
+        : short ? '—' : 'Not judged';
+
+const tidy = (v: number | null) =>
+    v === null ? '' : v.toLocaleString('en-IN', { maximumFractionDigits: 3 });
+
+/** "68 – 72", "min 98", "max 0.5" — the limit as a person reads it. */
+const range = (r: Result) => {
+    if (r.min_value !== null && r.max_value !== null) return `${tidy(r.min_value)} – ${tidy(r.max_value)}`;
+    if (r.min_value !== null) return `min ${tidy(r.min_value)}`;
+    if (r.max_value !== null) return `max ${tidy(r.max_value)}`;
+    return '—';
+};
+
+export default function LabBatches() {
+    const { batches, awaiting, statuses, purposes, subjects, canManage, canRelease, summary, flash, errors } =
+        usePage<PageProps>().props;
+
+    const [search, setSearch] = useState('');
+    const [status, setStatus] = useState('');
+
+    const [showAdd, setShowAdd] = useState(false);
+    const [raising, setRaising] = useState<Awaiting | null>(null);
+    const [deciding, setDeciding] = useState<Batch | null>(null);
+    const [sampling, setSampling] = useState<Batch | null>(null);
+
+    /** Readings being typed, keyed by result id, per open test. */
+    const [readings, setReadings] = useState<Record<number, string>>({});
+    const [busy, setBusy] = useState(false);
+
+    const visible = useMemo(() => {
+        const inScope = status ? batches.filter((b) => b.status === status) : batches;
+
+        return rankBySearch(inScope, search, (b) => [
+            b.batch_number, b.subject_name, b.vendor_name, b.source,
+        ]);
+    }, [batches, search, status]);
+
+    const post = (url: string, data: Record<string, string | number | null>, done?: () => void) => {
+        setBusy(true);
+        router.post(url, data, {
+            preserveScroll: true,
+            onSuccess: () => done?.(),
+            onFinish: () => setBusy(false),
+        });
+    };
+
+    const drawSample = (batch: Batch, purpose: string) =>
+        post(sampleStore(batch.id).url, { purpose });
+
+    const openTest = (batch: Batch, sampleId: number | null) =>
+        post(testStore(batch.id).url, { lab_sample_id: sampleId });
+
+    const saveTest = (test: Test, complete: boolean) => {
+        const payload: Record<number, { value_number: string | null }> = {};
+
+        test.results.forEach((r) => {
+            const typed = readings[r.id];
+            if (typed !== undefined) payload[r.id] = { value_number: typed === '' ? null : typed };
+        });
+
+        setBusy(true);
+        router.patch(
+            testUpdate(test.id).url,
+            { readings: payload, complete },
+            { preserveScroll: true, onFinish: () => setBusy(false) },
+        );
+    };
+
+    const removeBatch = (batch: Batch) => {
+        if (!confirm(`Remove batch ${batch.batch_number}? Its samples and tests go with it.`)) return;
+        router.delete(batchDestroy(batch.id).url, { preserveScroll: true });
+    };
+
+    return (
+        <>
+            <div className="page-header">
+                <h1 className="page-title">Batches</h1>
+                {canManage && (
+                    <button className="btn-primary" style={{ marginLeft: 'auto' }} onClick={() => setShowAdd(true)}>
+                        + Raise Batch
+                    </button>
+                )}
+            </div>
+
+            {flash?.success && <div className="alert-success">{flash.success}</div>}
+            {flash?.error && <div className="alert-error">{flash.error}</div>}
+
+            <div className="stats-grid" style={{ marginBottom: 16 }}>
+                {([
+                    ['quarantine', 'In quarantine'],
+                    ['released', 'Released'],
+                    ['hold', 'On hold'],
+                    ['rejected', 'Rejected'],
+                ] as const).map(([key, label]) => (
+                    <div
+                        key={key}
+                        className="stat-card"
+                        onClick={() => setStatus(status === key ? '' : key)}
+                        style={{ cursor: 'pointer', outline: status === key ? '2px solid var(--accent)' : undefined }}
+                    >
+                        <div className="stat-value">{summary[key]}</div>
+                        <div className="stat-label">{label}</div>
+                    </div>
+                ))}
+            </div>
+
+            {summary.untested > 0 && (
+                <div className="alert-error" style={{ marginBottom: 14 }}>
+                    {summary.untested} batch{summary.untested === 1 ? ' has' : 'es have'} no test on record yet.
+                </div>
+            )}
+
+            {canManage && awaiting.length > 0 && (
+                <div style={{ marginBottom: 14 }}>
+                    <CollapsibleCard
+                        id="lab-awaiting-incoming"
+                        icon="📦"
+                        title="Material in, no batch raised"
+                        count={awaiting.length}
+                        accent="#b45309"
+                    >
+                        <p style={{ fontSize: 13, color: 'var(--tx-muted)', marginBottom: 10 }}>
+                            The batch number is the supplier's, printed on the drum, and no part of the bill
+                            carries it — so raise these with the number in front of you.
+                        </p>
+                        <table className="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Material</th>
+                                    <th>Quantity</th>
+                                    <th>Supplier</th>
+                                    <th>Bill</th>
+                                    <th style={{ width: 130 }}></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {awaiting.map((item) => (
+                                    <tr key={item.id}>
+                                        <td><strong>{item.material_name}</strong></td>
+                                        <td>{tidy(item.qty)} {item.unit}</td>
+                                        <td>{item.vendor_name || '—'}</td>
+                                        <td style={{ fontSize: 13 }}>
+                                            {item.bill_number || '—'}
+                                            {item.bill_date && <div style={{ color: 'var(--tx-muted)' }}>{item.bill_date}</div>}
+                                        </td>
+                                        <td>
+                                            <button className="btn-xs btn-teal" onClick={() => setRaising(item)}>
+                                                Raise batch
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </CollapsibleCard>
+                </div>
+            )}
+
+            <div className="card">
+                <div className="card-toolbar" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                        type="search"
+                        className="search-input"
+                        placeholder="Search batch number, material, supplier…"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                    <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                        <option value="">Any status</option>
+                        {Object.entries(statuses).map(([key, label]) => (
+                            <option key={key} value={key}>{label}</option>
+                        ))}
+                    </select>
+                    <span style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--tx-muted)' }}>
+                        {visible.length} of {batches.length}
+                    </span>
+                </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+                {visible.map((batch) => {
+                    const colour = STATUS_COLOR[batch.status] ?? STATUS_COLOR.quarantine;
+
+                    return (
+                        <CollapsibleCard
+                            key={batch.id}
+                            id={`lab-batch-${batch.id}`}
+                            icon={batch.status === 'released' ? '✅' : batch.status === 'rejected' ? '⛔' : '🔬'}
+                            title={`${batch.batch_number} · ${batch.subject_name}`}
+                            count={batch.tests.length}
+                            accent={colour.fg}
+                            headerExtra={
+                                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    {batch.expired && (
+                                        <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c' }}>Expired</span>
+                                    )}
+                                    {!batch.tested && (
+                                        <span className="badge" style={{ background: '#f1f5f9', color: '#475569' }}>No test</span>
+                                    )}
+                                    {batch.verdict && (
+                                        <span className="badge" style={verdictStyle(batch.verdict)}>
+                                            {verdictLabel(batch.verdict)}
+                                        </span>
+                                    )}
+                                    <span className="badge" style={{ background: colour.bg, color: colour.fg }}>
+                                        {batch.status_label}
+                                    </span>
+                                </span>
+                            }
+                        >
+                            <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 13, marginBottom: 14 }}>
+                                <span><strong>From:</strong> {batch.source}</span>
+                                {batch.quantity !== null && <span><strong>Quantity:</strong> {tidy(batch.quantity)} {batch.unit}</span>}
+                                {batch.vendor_name && <span><strong>Supplier:</strong> {batch.vendor_name}</span>}
+                                {batch.manufactured_on && <span><strong>Made:</strong> {batch.manufactured_on}</span>}
+                                {batch.expires_on && <span><strong>Expires:</strong> {batch.expires_on}</span>}
+                            </div>
+
+                            {batch.decision_note && (
+                                <div className="alert-success" style={{ marginBottom: 14 }}>
+                                    <strong>{batch.status_label}</strong>
+                                    {batch.decided_by && ` by ${batch.decided_by}`}
+                                    {batch.decided_at && ` on ${batch.decided_at}`} — {batch.decision_note}
+                                </div>
+                            )}
+
+                            {/* Samples */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                                <strong style={{ fontSize: 14 }}>Samples</strong>
+                                {canManage && (
+                                    <button className="btn-xs" disabled={busy} onClick={() => setSampling(batch)}>
+                                        + Draw sample
+                                    </button>
+                                )}
+                            </div>
+
+                            {batch.samples.length === 0 ? (
+                                <p style={{ fontSize: 13, color: 'var(--tx-muted)' }}>Nothing drawn from this batch yet.</p>
+                            ) : (
+                                <table className="data-table" style={{ marginBottom: 14 }}>
+                                    <thead>
+                                        <tr>
+                                            <th>Sample</th>
+                                            <th>Purpose</th>
+                                            <th>Drawn</th>
+                                            <th>Kept at</th>
+                                            <th style={{ width: 120 }}></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {batch.samples.map((sample) => (
+                                            <tr key={sample.id}>
+                                                <td><strong>{sample.sample_code}</strong></td>
+                                                <td>{sample.purpose_label}</td>
+                                                <td>{sample.drawn_at || '—'}</td>
+                                                <td>{sample.location || '—'}</td>
+                                                <td>
+                                                    {canManage && (
+                                                        <button
+                                                            className="btn-xs btn-teal"
+                                                            disabled={busy}
+                                                            onClick={() => openTest(batch, sample.id)}
+                                                        >
+                                                            Open test
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
+
+                            {/* Tests */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '14px 0 8px' }}>
+                                <strong style={{ fontSize: 14 }}>Tests</strong>
+                                {canManage && (
+                                    <button className="btn-xs" disabled={busy} onClick={() => openTest(batch, null)}>
+                                        + Test the batch
+                                    </button>
+                                )}
+                            </div>
+
+                            {batch.tests.length === 0 ? (
+                                <p style={{ fontSize: 13, color: 'var(--tx-muted)' }}>
+                                    No test on this batch yet.
+                                </p>
+                            ) : (
+                                batch.tests.map((test) => {
+                                    const open = test.status !== 'completed';
+
+                                    return (
+                                        <div
+                                            key={test.id}
+                                            style={{
+                                                border: '1px solid var(--border)',
+                                                borderRadius: 8,
+                                                padding: 12,
+                                                marginBottom: 10,
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                                                <strong style={{ fontSize: 13 }}>{test.origin_label}</strong>
+                                                {test.verdict && (
+                                                    <span className="badge" style={verdictStyle(test.verdict)}>
+                                                        {verdictLabel(test.verdict)}
+                                                    </span>
+                                                )}
+                                                {open && (
+                                                    <span className="badge" style={{ background: '#fef9c3', color: '#854d0e' }}>Open</span>
+                                                )}
+                                                <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--tx-muted)' }}>
+                                                    {test.completed_at || 'not finished'}
+                                                </span>
+                                            </div>
+
+                                            {test.results.length === 0 ? (
+                                                <p style={{ fontSize: 13, color: 'var(--tx-muted)' }}>
+                                                    No parameters — there was no standing specification when this was opened.
+                                                </p>
+                                            ) : (
+                                                <table className="data-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Parameter</th>
+                                                            <th>Limits</th>
+                                                            <th style={{ width: 150 }}>Reading</th>
+                                                            <th style={{ width: 110 }}>Verdict</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {test.results.map((r) => (
+                                                            <tr key={r.id}>
+                                                                <td>
+                                                                    <strong>{r.parameter_name}</strong>
+                                                                    {r.is_critical && (
+                                                                        <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c', marginLeft: 6 }}>
+                                                                            Critical
+                                                                        </span>
+                                                                    )}
+                                                                </td>
+                                                                <td>{range(r)} {r.unit}</td>
+                                                                <td>
+                                                                    {open && canManage ? (
+                                                                        <input
+                                                                            type="number"
+                                                                            step="any"
+                                                                            style={{ width: '100%' }}
+                                                                            value={readings[r.id] ?? (r.value_number ?? '')}
+                                                                            onChange={(e) =>
+                                                                                setReadings((prev) => ({ ...prev, [r.id]: e.target.value }))
+                                                                            }
+                                                                        />
+                                                                    ) : (
+                                                                        <span>{r.value_number ?? r.value_text ?? '—'} {r.unit}</span>
+                                                                    )}
+                                                                </td>
+                                                                <td>
+                                                                    <span className="badge" style={verdictStyle(r.verdict)}>
+                                                                        {verdictLabel(r.verdict, true)}
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            )}
+
+                                            {open && canManage && test.results.length > 0 && (
+                                                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                                                    <button className="btn-xs" disabled={busy} onClick={() => saveTest(test, false)}>
+                                                        Save draft
+                                                    </button>
+                                                    <button className="btn-xs btn-teal" disabled={busy} onClick={() => saveTest(test, true)}>
+                                                        Finish and judge
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })
+                            )}
+
+                            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+                                {canRelease && (
+                                    <button className="btn-xs btn-teal" onClick={() => setDeciding(batch)}>
+                                        Release / reject / hold
+                                    </button>
+                                )}
+                                {canManage && (
+                                    <button
+                                        className="btn-icon btn-danger-icon"
+                                        style={{ marginLeft: 'auto' }}
+                                        onClick={() => removeBatch(batch)}
+                                        title="Remove this batch"
+                                    >
+                                        🗑️
+                                    </button>
+                                )}
+                            </div>
+                        </CollapsibleCard>
+                    );
+                })}
+
+                {visible.length === 0 && (
+                    <div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--tx-muted)' }}>
+                        {batches.length === 0
+                            ? 'No batches yet. Production and filling runs raise their own; incoming material is listed above once a bill is entered.'
+                            : 'Nothing matches that search.'}
+                    </div>
+                )}
+            </div>
+
+            {showAdd && (
+                <RaiseByHand
+                    subjects={subjects}
+                    errors={errors}
+                    onClose={() => setShowAdd(false)}
+                />
+            )}
+
+            {raising && (
+                <RaiseIncoming item={raising} errors={errors} onClose={() => setRaising(null)} />
+            )}
+
+            {sampling && (
+                <DrawSample
+                    purposes={purposes}
+                    onClose={() => setSampling(null)}
+                    onDraw={(purpose) => { drawSample(sampling, purpose); setSampling(null); }}
+                />
+            )}
+
+            {deciding && (
+                <Decide batch={deciding} statuses={statuses} errors={errors} onClose={() => setDeciding(null)} />
+            )}
+        </>
+    );
+}
+
+function RaiseByHand({
+    subjects, errors, onClose,
+}: { subjects: Record<string, Option[]>; errors: Record<string, string>; onClose: () => void }) {
+    const [form, setForm] = useState({
+        batch_number: '', subject_type: 'material', subject_id: '', subject_name: '',
+        quantity: '', unit: '', manufactured_on: '', expires_on: '', vendor_name: '', notes: '',
+    });
+    const [busy, setBusy] = useState(false);
+
+    const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        setBusy(true);
+        router.post(batchStore().url, {
+            ...form,
+            subject_id: form.subject_id ? Number(form.subject_id) : null,
+            subject_type: form.subject_id ? form.subject_type : null,
+            quantity: form.quantity === '' ? null : Number(form.quantity),
+        }, { preserveScroll: true, onSuccess: onClose, onFinish: () => setBusy(false) });
+    };
+
+    return (
+        <ModalPortal>
+            <div className="modal-overlay open" onClick={onClose}>
+                <div className="modal" onClick={(e) => e.stopPropagation()}>
+                    <div className="modal-header">
+                        <h2>Raise a Batch</h2>
+                        <button className="modal-close" onClick={onClose}>✕</button>
+                    </div>
+
+                    <form onSubmit={submit} className="modal-form">
+                        <div className="form-group">
+                            <label>Batch number *</label>
+                            <input type="text" autoFocus required value={form.batch_number}
+                                onChange={(e) => set({ batch_number: e.target.value })} />
+                            {errors.batch_number && <span className="field-error">{errors.batch_number}</span>}
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Of what</label>
+                                <select value={form.subject_type}
+                                    onChange={(e) => set({ subject_type: e.target.value, subject_id: '' })}>
+                                    <option value="material">Material</option>
+                                    <option value="finished_good">Finished Good</option>
+                                </select>
+                            </div>
+                            <div className="form-group">
+                                <label>Which one</label>
+                                <SearchableSelect
+                                    options={subjects[form.subject_type] ?? []}
+                                    value={form.subject_id}
+                                    onChange={(value) => set({ subject_id: value })}
+                                    placeholder="Search…"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Quantity</label>
+                                <input type="number" step="any" value={form.quantity}
+                                    onChange={(e) => set({ quantity: e.target.value })} />
+                            </div>
+                            <div className="form-group">
+                                <label>Unit</label>
+                                <input type="text" value={form.unit} onChange={(e) => set({ unit: e.target.value })} />
+                            </div>
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Made on</label>
+                                <input type="date" value={form.manufactured_on}
+                                    onChange={(e) => set({ manufactured_on: e.target.value })} />
+                            </div>
+                            <div className="form-group">
+                                <label>Expires on</label>
+                                <input type="date" value={form.expires_on}
+                                    onChange={(e) => set({ expires_on: e.target.value })} />
+                                {errors.expires_on && <span className="field-error">{errors.expires_on}</span>}
+                            </div>
+                        </div>
+
+                        <div className="form-group">
+                            <label>Supplier</label>
+                            <input type="text" value={form.vendor_name}
+                                onChange={(e) => set({ vendor_name: e.target.value })} />
+                        </div>
+
+                        <div className="form-group">
+                            <label>Notes</label>
+                            <textarea rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+                        </div>
+
+                        <p style={{ fontSize: 12, color: 'var(--tx-muted)' }}>
+                            It starts in quarantine. Testing and release come after.
+                        </p>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="btn-primary" disabled={busy}>
+                                {busy ? 'Saving…' : 'Raise'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </ModalPortal>
+    );
+}
+
+function RaiseIncoming({
+    item, errors, onClose,
+}: { item: Awaiting; errors: Record<string, string>; onClose: () => void }) {
+    const [form, setForm] = useState({
+        batch_number: '',
+        manufactured_on: item.manufactured_on ?? '',
+        expires_on: item.expires_on ?? '',
+        notes: '',
+    });
+    const [busy, setBusy] = useState(false);
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        setBusy(true);
+        router.post(batchIncoming().url, { item_id: item.id, ...form }, {
+            preserveScroll: true, onSuccess: onClose, onFinish: () => setBusy(false),
+        });
+    };
+
+    return (
+        <ModalPortal>
+            <div className="modal-overlay open" onClick={onClose}>
+                <div className="modal" onClick={(e) => e.stopPropagation()}>
+                    <div className="modal-header">
+                        <h2>{item.material_name}</h2>
+                        <button className="modal-close" onClick={onClose}>✕</button>
+                    </div>
+
+                    <form onSubmit={submit} className="modal-form">
+                        <p style={{ fontSize: 13, color: 'var(--tx-muted)', marginBottom: 12 }}>
+                            {tidy(item.qty)} {item.unit}
+                            {item.vendor_name && ` from ${item.vendor_name}`}
+                            {item.bill_number && ` · bill ${item.bill_number}`}
+                        </p>
+
+                        <div className="form-group">
+                            <label>Supplier's batch number *</label>
+                            <input type="text" autoFocus required value={form.batch_number}
+                                onChange={(e) => setForm((f) => ({ ...f, batch_number: e.target.value }))}
+                                placeholder="As printed on the drum" />
+                            {errors.batch_number && <span className="field-error">{errors.batch_number}</span>}
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Made on</label>
+                                <input type="date" value={form.manufactured_on}
+                                    onChange={(e) => setForm((f) => ({ ...f, manufactured_on: e.target.value }))} />
+                            </div>
+                            <div className="form-group">
+                                <label>Expires on</label>
+                                <input type="date" value={form.expires_on}
+                                    onChange={(e) => setForm((f) => ({ ...f, expires_on: e.target.value }))} />
+                                {errors.expires_on && <span className="field-error">{errors.expires_on}</span>}
+                            </div>
+                        </div>
+
+                        <div className="form-group">
+                            <label>Notes</label>
+                            <textarea rows={2} value={form.notes}
+                                onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+                        </div>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="btn-primary" disabled={busy}>
+                                {busy ? 'Saving…' : 'Raise batch'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </ModalPortal>
+    );
+}
+
+function DrawSample({
+    purposes, onClose, onDraw,
+}: { purposes: Record<string, string>; onClose: () => void; onDraw: (purpose: string) => void }) {
+    const [purpose, setPurpose] = useState('routine');
+
+    return (
+        <ModalPortal>
+            <div className="modal-overlay open" onClick={onClose}>
+                <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
+                    <div className="modal-header">
+                        <h2>Draw a Sample</h2>
+                        <button className="modal-close" onClick={onClose}>✕</button>
+                    </div>
+
+                    <form onSubmit={(e) => { e.preventDefault(); onDraw(purpose); }} className="modal-form">
+                        <div className="form-group">
+                            <label>What for</label>
+                            <select value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+                                {Object.entries(purposes).map(([key, label]) => (
+                                    <option key={key} value={key}>{label}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <p style={{ fontSize: 12, color: 'var(--tx-muted)' }}>
+                            It is numbered from the batch, so the sample says where it came from.
+                        </p>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="btn-primary">Draw</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </ModalPortal>
+    );
+}
+
+function Decide({
+    batch, statuses, errors, onClose,
+}: { batch: Batch; statuses: Record<string, string>; errors: Record<string, string>; onClose: () => void }) {
+    const [status, setStatus] = useState(batch.status === 'quarantine' ? 'released' : batch.status);
+    const [note, setNote] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    const failed = batch.tests.some((t) => t.verdict === 'fail');
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        setBusy(true);
+        router.post(batchDecide(batch.id).url, { status, note }, {
+            preserveScroll: true, onSuccess: onClose, onFinish: () => setBusy(false),
+        });
+    };
+
+    return (
+        <ModalPortal>
+            <div className="modal-overlay open" onClick={onClose}>
+                <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+                    <div className="modal-header">
+                        <h2>{batch.batch_number} — {batch.subject_name}</h2>
+                        <button className="modal-close" onClick={onClose}>✕</button>
+                    </div>
+
+                    <form onSubmit={submit} className="modal-form">
+                        {failed && status === 'released' && (
+                            <div className="alert-error" style={{ marginBottom: 12 }}>
+                                A test on this batch failed. You may still release it — your reason goes on
+                                the record beside it.
+                            </div>
+                        )}
+
+                        {!batch.tested && status === 'released' && (
+                            <div className="alert-error" style={{ marginBottom: 12 }}>
+                                Nothing has been tested on this batch yet.
+                            </div>
+                        )}
+
+                        <div className="form-group">
+                            <label>Decision</label>
+                            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                                {Object.entries(statuses).map(([key, label]) => (
+                                    <option key={key} value={key}>{label}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-group">
+                            <label>Why *</label>
+                            <textarea rows={3} required value={note} onChange={(e) => setNote(e.target.value)}
+                                placeholder="The part somebody will want to read in six months." />
+                            {errors.note && <span className="field-error">{errors.note}</span>}
+                        </div>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="btn-primary" disabled={busy}>
+                                {busy ? 'Saving…' : 'Record it'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </ModalPortal>
+    );
+}

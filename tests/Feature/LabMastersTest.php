@@ -222,3 +222,21 @@ test('a deleted parameter leaves the specifications that used it readable', func
     expect($limit->lab_parameter_id)->toBeNull();
     expect($limit->parameter_name)->toBe('Assay');
 });
+
+test('a parameter can be marked as the one that sets the assay', function () {
+    $user = labUser();
+
+    $this->actingAs($user)
+        ->post('/lab/parameters', ['name' => 'Assay', 'unit' => '%', 'updates_potency' => true])
+        ->assertRedirect();
+
+    expect(LabParameter::withoutGlobalScopes()->first()->updates_potency)->toBeTrue();
+});
+
+test('parameters are not marked for the assay unless asked', function () {
+    $user = labUser();
+
+    $this->actingAs($user)->post('/lab/parameters', ['name' => 'pH'])->assertRedirect();
+
+    expect(LabParameter::withoutGlobalScopes()->first()->updates_potency)->toBeFalse();
+});

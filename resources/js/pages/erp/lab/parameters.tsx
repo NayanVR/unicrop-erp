@@ -16,6 +16,7 @@ type Parameter = {
     notes: string | null;
     sort_order: number;
     is_active: boolean;
+    updates_potency: boolean;
 };
 
 type PageProps = {
@@ -33,6 +34,7 @@ const emptyForm = {
     notes: '',
     sort_order: '0',
     is_active: true as boolean,
+    updates_potency: false as boolean,
 };
 
 export default function LabParameters() {
@@ -62,6 +64,7 @@ export default function LabParameters() {
             notes: p.notes ?? '',
             sort_order: String(p.sort_order ?? 0),
             is_active: p.is_active,
+            updates_potency: p.updates_potency,
         });
         setShowModal(true);
     };
@@ -157,7 +160,16 @@ export default function LabParameters() {
                                         )}
                                     </td>
                                     <td>{p.unit || '—'}</td>
-                                    <td style={{ fontSize: 13 }}>{p.method || '—'}</td>
+                                    <td style={{ fontSize: 13 }}>
+                                        {p.method || '—'}
+                                        {p.updates_potency && (
+                                            <div>
+                                                <span className="badge" style={{ background: '#e0e7ff', color: '#4338ca' }}>
+                                                    Sets the assay
+                                                </span>
+                                            </div>
+                                        )}
+                                    </td>
                                     <td>
                                         {uses > 0
                                             ? `${uses} spec${uses === 1 ? '' : 's'}`
@@ -273,6 +285,23 @@ export default function LabParameters() {
                                         />
                                         Active — offered when building a specification
                                     </label>
+                                </div>
+
+                                <div className="form-group">
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <input
+                                            type="checkbox"
+                                            style={{ width: 'auto' }}
+                                            checked={data.updates_potency}
+                                            onChange={(e) => setData('updates_potency', e.target.checked)}
+                                        />
+                                        This is the measured strength
+                                    </label>
+                                    <span style={{ fontSize: 12, color: 'var(--tx-muted)' }}>
+                                        When our own test passes, the reading is written onto the material as
+                                        its assay, and the recipes dose from it. Mark only the one parameter
+                                        that means strength.
+                                    </span>
                                 </div>
 
                                 <div className="modal-actions">

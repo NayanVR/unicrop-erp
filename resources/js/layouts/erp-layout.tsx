@@ -18,6 +18,7 @@ import { index as productsIndex } from '@/routes/products';
 import { index as companiesIndex } from '@/routes/companies';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as priceListIndex } from '@/routes/price-list';
+import { index as labBatchesIndex } from '@/routes/lab/batches';
 import { index as labParametersIndex } from '@/routes/lab/parameters';
 import { index as labSpecsIndex } from '@/routes/lab/specs';
 import { index as rateCalcIndex } from '@/routes/rate-calculator';
@@ -82,6 +83,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'companies', label: 'Companies', icon: '🏬', href: companiesIndex() },
         { id: 'policies', label: 'Policies', icon: '🛡️', href: policiesIndex() },
         { id: 'ai-access', label: 'AI Access', icon: '🤖', href: aiAccessIndex() },
+        { id: 'lab-batches', label: 'Batches', icon: '🧫', href: labBatchesIndex() },
         { id: 'lab-parameters', label: 'Test Parameters', icon: '🔬', href: labParametersIndex() },
         { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
         { id: 'bin', label: 'Bin', icon: '🗑️', href: binIndex() },
@@ -109,6 +111,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'bom', label: 'Bill of Materials', icon: '⚗️', href: bomIndex() },
         { id: 'products', label: 'Products', icon: '🏷️', href: productsIndex() },
         { id: 'inventory', label: 'Inventory', icon: '🗄️', href: inventoryIndex() },
+        { id: 'lab-batches', label: 'Batches', icon: '🧫', href: labBatchesIndex() },
         { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
         { id: 'users', label: 'Factory Users', icon: '👥', href: usersIndex() },
     ],
@@ -120,6 +123,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
     ],
     lab: [
         { id: 'dashboard', label: 'Dashboard', icon: '🌾', href: dashboard() },
+        { id: 'lab-batches', label: 'Batches', icon: '🧫', href: labBatchesIndex() },
         { id: 'lab-parameters', label: 'Test Parameters', icon: '🔬', href: labParametersIndex() },
         { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
         { id: 'inventory', label: 'Inventory', icon: '🗄️', href: inventoryIndex() },

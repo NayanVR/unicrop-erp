@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
 /** Something the lab can measure: pH, assay, moisture, density. */
-#[Fillable(['company_id', 'name', 'unit', 'method', 'notes', 'sort_order', 'is_active'])]
+#[Fillable(['company_id', 'name', 'unit', 'method', 'updates_potency', 'notes', 'sort_order', 'is_active'])]
 class LabParameter extends Model
 {
     use BelongsToCompany;
@@ -20,7 +20,8 @@ class LabParameter extends Model
     protected function casts(): array
     {
         return [
-            'is_active' => 'boolean',
+            'is_active'       => 'boolean',
+            'updates_potency' => 'boolean',
         ];
     }
 

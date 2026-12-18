@@ -98,6 +98,9 @@ class LabParameterController extends Controller
             'notes'      => ['nullable', 'string', 'max:2000'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active'  => ['boolean'],
+            // Which parameter is the measured strength that the recipes dose
+            // from. Marked, not guessed from the name.
+            'updates_potency' => ['boolean'],
         ], [
             'name.unique' => 'There is already a parameter by that name.',
         ]);
