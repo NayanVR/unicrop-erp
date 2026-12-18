@@ -5,7 +5,13 @@ import {
     store as batchStore,
 } from '@/routes/lab/batches';
 import { store as sampleStore } from '@/routes/lab/samples';
-import { store as testStore, update as testUpdate } from '@/routes/lab/tests';
+import {
+    report as testReport,
+    store as testStore,
+    thirdParty as testThirdParty,
+    update as testUpdate,
+    vendorCoa as testVendorCoa,
+} from '@/routes/lab/tests';
 import { router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
@@ -34,7 +40,39 @@ type Test = {
     lab_sample_id: number | null;
     completed_at: string | null;
     remarks: string | null;
+    lab_name: string | null;
+    reference_no: string | null;
+    sent_on: string | null;
+    received_on: string | null;
+    cost: number | null;
+    report_name: string | null;
+    has_report: boolean;
+    is_vendor_claim: boolean;
     results: Result[];
+};
+
+type SpecParameter = {
+    parameter_name: string;
+    unit: string | null;
+    min_value: number | null;
+    max_value: number | null;
+    is_critical: boolean;
+};
+
+type Side = { value: number | string | null; verdict: string } | null;
+
+type ComparisonRow = {
+    parameter: string;
+    unit: string | null;
+    min_value: number | null;
+    max_value: number | null;
+    is_critical: boolean;
+    claimed: Side;
+    ours: Side;
+    outside: Side;
+    gap: number | null;
+    /** They said it was within spec and our bench says it is not. */
+    overstated: boolean;
 };
 
 type Sample = {
@@ -69,6 +107,8 @@ type Batch = {
     verdict: string | null;
     samples: Sample[];
     tests: Test[];
+    comparison: ComparisonRow[];
+    spec_parameters: SpecParameter[];
 };
 
 type Awaiting = {
@@ -90,6 +130,7 @@ type PageProps = {
     batches: Batch[];
     awaiting: Awaiting[];
     statuses: Record<string, string>;
+    origins: Record<string, string>;
     purposes: Record<string, string>;
     subjects: Record<string, Option[]>;
     canManage: boolean;
@@ -135,9 +176,28 @@ const range = (r: Result) => {
     return '—';
 };
 
+/** One side of the comparison: the reading, coloured by how it was judged. */
+function Reading({ side }: { side: Side }) {
+    if (side === null) {
+        return <td style={{ color: 'var(--tx-muted)' }}>not done</td>;
+    }
+
+    return (
+        <td>
+            <strong>{typeof side.value === 'number' ? tidy(side.value) : (side.value ?? '—')}</strong>{' '}
+            <span className="badge" style={verdictStyle(side.verdict)}>
+                {verdictLabel(side.verdict, true)}
+            </span>
+        </td>
+    );
+}
+
 export default function LabBatches() {
     const { batches, awaiting, statuses, purposes, subjects, canManage, canRelease, summary, flash, errors } =
         usePage<PageProps>().props;
+
+    const [coaFor, setCoaFor] = useState<Batch | null>(null);
+    const [sendingOut, setSendingOut] = useState<Batch | null>(null);
 
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState('');
@@ -395,13 +455,82 @@ export default function LabBatches() {
                                 </table>
                             )}
 
+                            {batch.comparison.length > 0 && (
+                                <>
+                                    <strong style={{ fontSize: 14, display: 'block', margin: '18px 0 8px' }}>
+                                        What they said, and what we found
+                                    </strong>
+                                    <table className="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Parameter</th>
+                                                <th>Specification</th>
+                                                <th>Supplier's COA</th>
+                                                <th>Our lab</th>
+                                                <th>Outside lab</th>
+                                                <th style={{ width: 90 }}>Difference</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {batch.comparison.map((row) => (
+                                                <tr
+                                                    key={row.parameter}
+                                                    style={row.overstated ? { background: '#fff1f2' } : undefined}
+                                                >
+                                                    <td>
+                                                        <strong>{row.parameter}</strong>
+                                                        {row.is_critical && (
+                                                            <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c', marginLeft: 6 }}>
+                                                                Critical
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td style={{ color: 'var(--tx-muted)' }}>
+                                                        {row.min_value !== null && row.max_value !== null
+                                                            ? `${tidy(row.min_value)} – ${tidy(row.max_value)}`
+                                                            : row.min_value !== null ? `min ${tidy(row.min_value)}`
+                                                            : row.max_value !== null ? `max ${tidy(row.max_value)}`
+                                                            : '—'} {row.unit}
+                                                    </td>
+                                                    <Reading side={row.claimed} />
+                                                    <Reading side={row.ours} />
+                                                    <Reading side={row.outside} />
+                                                    <td>
+                                                        {row.gap === null ? '—' : (
+                                                            <strong style={{ color: row.overstated ? '#b91c1c' : undefined }}>
+                                                                {row.gap > 0 ? '+' : ''}{tidy(row.gap)}
+                                                            </strong>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+
+                                    {batch.comparison.some((r) => r.overstated) && (
+                                        <div className="alert-error" style={{ marginTop: 10 }}>
+                                            The supplier's certificate says this is within specification where our
+                                            own bench says it is not. Worth taking up with them.
+                                        </div>
+                                    )}
+                                </>
+                            )}
+
                             {/* Tests */}
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '14px 0 8px' }}>
                                 <strong style={{ fontSize: 14 }}>Tests</strong>
                                 {canManage && (
-                                    <button className="btn-xs" disabled={busy} onClick={() => openTest(batch, null)}>
-                                        + Test the batch
-                                    </button>
+                                    <>
+                                        <button className="btn-xs" disabled={busy} onClick={() => openTest(batch, null)}>
+                                            + Test the batch
+                                        </button>
+                                        <button className="btn-xs" disabled={busy} onClick={() => setCoaFor(batch)}>
+                                            + Supplier's COA
+                                        </button>
+                                        <button className="btn-xs" disabled={busy} onClick={() => setSendingOut(batch)}>
+                                            + Send to outside lab
+                                        </button>
+                                    </>
                                 )}
                             </div>
 
@@ -423,8 +552,44 @@ export default function LabBatches() {
                                                 marginBottom: 10,
                                             }}
                                         >
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                                                <strong style={{ fontSize: 13 }}>{test.origin_label}</strong>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+                                                <strong style={{ fontSize: 13 }}>
+                                                    {test.lab_name || test.origin_label}
+                                                </strong>
+                                                {test.is_vendor_claim && (
+                                                    <span
+                                                        className="badge"
+                                                        style={{ background: '#ffedd5', color: '#9a3412' }}
+                                                        title="What the supplier says about goods they are selling us — not a finding of ours"
+                                                    >
+                                                        Their claim
+                                                    </span>
+                                                )}
+                                                {test.origin === 'third_party' && (
+                                                    <span className="badge" style={{ background: '#e0e7ff', color: '#4338ca' }}>
+                                                        Outside lab
+                                                    </span>
+                                                )}
+                                                {test.reference_no && (
+                                                    <span style={{ fontSize: 12, color: 'var(--tx-muted)' }}>
+                                                        ref {test.reference_no}
+                                                    </span>
+                                                )}
+                                                {test.cost !== null && (
+                                                    <span style={{ fontSize: 12, color: 'var(--tx-muted)' }}>
+                                                        ₹{tidy(test.cost)}
+                                                    </span>
+                                                )}
+                                                {test.has_report && (
+                                                    <a
+                                                        href={testReport(test.id).url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        style={{ fontSize: 12 }}
+                                                    >
+                                                        📄 {test.report_name || 'report'}
+                                                    </a>
+                                                )}
                                                 {test.verdict && (
                                                     <span className="badge" style={verdictStyle(test.verdict)}>
                                                         {verdictLabel(test.verdict)}
@@ -557,6 +722,14 @@ export default function LabBatches() {
 
             {deciding && (
                 <Decide batch={deciding} statuses={statuses} errors={errors} onClose={() => setDeciding(null)} />
+            )}
+
+            {coaFor && (
+                <VendorCoa batch={coaFor} errors={errors} onClose={() => setCoaFor(null)} />
+            )}
+
+            {sendingOut && (
+                <SendOut batch={sendingOut} errors={errors} onClose={() => setSendingOut(null)} />
             )}
         </>
     );
@@ -845,6 +1018,236 @@ function Decide({
                                 placeholder="The part somebody will want to read in six months." />
                             {errors.note && <span className="field-error">{errors.note}</span>}
                         </div>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="btn-primary" disabled={busy}>
+                                {busy ? 'Saving…' : 'Record it'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </ModalPortal>
+    );
+}
+
+/**
+ * The supplier's certificate.
+ *
+ * Filled in against our own specification, because that is what the batch will
+ * be judged by — not against whatever limits the certificate prints.
+ */
+function VendorCoa({
+    batch, errors, onClose,
+}: { batch: Batch; errors: Record<string, string>; onClose: () => void }) {
+    const [labName, setLabName] = useState(batch.vendor_name ?? '');
+    const [reference, setReference] = useState('');
+    const [receivedOn, setReceivedOn] = useState('');
+    const [remarks, setRemarks] = useState('');
+    const [file, setFile] = useState<File | null>(null);
+    const [values, setValues] = useState<Record<string, string>>({});
+    const [busy, setBusy] = useState(false);
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        setBusy(true);
+
+        const readings: Record<string, { value_number: string | null }> = {};
+        Object.entries(values).forEach(([name, v]) => {
+            if (v !== '') readings[name] = { value_number: v };
+        });
+
+        router.post(
+            testVendorCoa(batch.id).url,
+            {
+                lab_name: labName,
+                reference_no: reference,
+                received_on: receivedOn,
+                remarks,
+                report: file,
+                readings,
+            },
+            { forceFormData: true, preserveScroll: true, onSuccess: onClose, onFinish: () => setBusy(false) },
+        );
+    };
+
+    return (
+        <ModalPortal>
+            <div className="modal-overlay open" onClick={onClose}>
+                <div className="modal modal-lg" onClick={(e) => e.stopPropagation()}>
+                    <div className="modal-header">
+                        <h2>Supplier's COA — {batch.batch_number}</h2>
+                        <button className="modal-close" onClick={onClose}>✕</button>
+                    </div>
+
+                    <form onSubmit={submit} className="modal-form">
+                        <div className="alert-error" style={{ marginBottom: 12 }}>
+                            This is what the supplier says about goods they are selling us. It is kept as
+                            their claim, judged against <strong>our</strong> specification, and never
+                            changes the material's assay.
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Issued by</label>
+                                <input type="text" value={labName} onChange={(e) => setLabName(e.target.value)}
+                                    placeholder="The supplier, or their lab" />
+                            </div>
+                            <div className="form-group">
+                                <label>Their reference</label>
+                                <input type="text" value={reference} onChange={(e) => setReference(e.target.value)} />
+                            </div>
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Dated</label>
+                                <input type="date" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
+                            </div>
+                            <div className="form-group">
+                                <label>The certificate</label>
+                                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                    onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                                {errors.report && <span className="field-error">{errors.report}</span>}
+                            </div>
+                        </div>
+
+                        <strong style={{ fontSize: 14, display: 'block', margin: '8px 0' }}>
+                            What the certificate says
+                        </strong>
+
+                        {batch.spec_parameters.length === 0 ? (
+                            <p style={{ fontSize: 13, color: 'var(--tx-muted)' }}>
+                                There is no standing specification for {batch.subject_name}, so there is
+                                nothing to fill in against. The certificate can still be attached.
+                            </p>
+                        ) : (
+                            <div style={{ display: 'grid', gap: 10 }}>
+                                {batch.spec_parameters.map((p) => (
+                                    <div
+                                        key={p.parameter_name}
+                                        style={{ display: 'grid', gridTemplateColumns: '1fr 140px 150px', gap: 10, alignItems: 'end' }}
+                                    >
+                                        <div style={{ fontSize: 13, paddingBottom: 10 }}>
+                                            <strong>{p.parameter_name}</strong>
+                                            {p.is_critical && (
+                                                <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c', marginLeft: 6 }}>
+                                                    Critical
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div style={{ fontSize: 12, color: 'var(--tx-muted)', paddingBottom: 12 }}>
+                                            {p.min_value !== null && p.max_value !== null
+                                                ? `${tidy(p.min_value)} – ${tidy(p.max_value)}`
+                                                : p.min_value !== null ? `min ${tidy(p.min_value)}`
+                                                : p.max_value !== null ? `max ${tidy(p.max_value)}` : '—'} {p.unit}
+                                        </div>
+                                        <div className="form-group" style={{ marginBottom: 0 }}>
+                                            <input
+                                                type="number"
+                                                step="any"
+                                                value={values[p.parameter_name] ?? ''}
+                                                onChange={(e) =>
+                                                    setValues((prev) => ({ ...prev, [p.parameter_name]: e.target.value }))
+                                                }
+                                                placeholder="They say"
+                                            />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        <div className="form-group" style={{ marginTop: 12 }}>
+                            <label>Notes</label>
+                            <textarea rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+                        </div>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="btn-primary" disabled={busy}>
+                                {busy ? 'Saving…' : 'Record it'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </ModalPortal>
+    );
+}
+
+/** A sample going out to somebody else's laboratory. */
+function SendOut({
+    batch, errors, onClose,
+}: { batch: Batch; errors: Record<string, string>; onClose: () => void }) {
+    const [form, setForm] = useState({
+        lab_name: '', lab_sample_id: '', reference_no: '',
+        sent_on: new Date().toISOString().slice(0, 10), cost: '', remarks: '',
+    });
+    const [busy, setBusy] = useState(false);
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        setBusy(true);
+        router.post(testThirdParty(batch.id).url, {
+            ...form,
+            lab_sample_id: form.lab_sample_id ? Number(form.lab_sample_id) : null,
+            cost: form.cost === '' ? null : Number(form.cost),
+        }, { preserveScroll: true, onSuccess: onClose, onFinish: () => setBusy(false) });
+    };
+
+    return (
+        <ModalPortal>
+            <div className="modal-overlay open" onClick={onClose}>
+                <div className="modal" onClick={(e) => e.stopPropagation()}>
+                    <div className="modal-header">
+                        <h2>Send out — {batch.batch_number}</h2>
+                        <button className="modal-close" onClick={onClose}>✕</button>
+                    </div>
+
+                    <form onSubmit={submit} className="modal-form">
+                        <div className="form-group">
+                            <label>Which laboratory *</label>
+                            <input type="text" autoFocus required value={form.lab_name}
+                                onChange={(e) => setForm((f) => ({ ...f, lab_name: e.target.value }))} />
+                            {errors.lab_name && <span className="field-error">{errors.lab_name}</span>}
+                        </div>
+
+                        <div className="form-group">
+                            <label>Which sample</label>
+                            <select value={form.lab_sample_id}
+                                onChange={(e) => setForm((f) => ({ ...f, lab_sample_id: e.target.value }))}>
+                                <option value="">The batch, no particular sample</option>
+                                {batch.samples.map((sample) => (
+                                    <option key={sample.id} value={sample.id}>{sample.sample_code}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Sent on</label>
+                                <input type="date" value={form.sent_on}
+                                    onChange={(e) => setForm((f) => ({ ...f, sent_on: e.target.value }))} />
+                            </div>
+                            <div className="form-group">
+                                <label>Their reference</label>
+                                <input type="text" value={form.reference_no}
+                                    onChange={(e) => setForm((f) => ({ ...f, reference_no: e.target.value }))} />
+                            </div>
+                        </div>
+
+                        <div className="form-group">
+                            <label>What it costs (₹)</label>
+                            <input type="number" step="any" min={0} value={form.cost}
+                                onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} />
+                        </div>
+
+                        <p style={{ fontSize: 12, color: 'var(--tx-muted)' }}>
+                            The test is opened against the standing specification and left waiting. Fill the
+                            readings in when their report comes back.
+                        </p>
 
                         <div className="modal-actions">
                             <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>

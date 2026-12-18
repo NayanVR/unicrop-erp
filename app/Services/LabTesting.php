@@ -210,6 +210,90 @@ class LabTesting
     }
 
     /**
+     * What the supplier claimed, set beside what we found.
+     *
+     * This is the whole reason a certificate is kept as a test of its own
+     * rather than being typed into the batch: a supplier's COA is a claim
+     * about goods they are selling us, and the only way to know what it is
+     * worth is to put it next to our own reading of the same drum.
+     *
+     * One row per parameter the batch has any reading for, in the order the
+     * specification lists them.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function comparison(LabBatch $batch): array
+    {
+        $batch->loadMissing('tests.results');
+
+        $completed = $batch->tests->filter(fn (LabTest $t) => $t->status === 'completed');
+
+        if ($completed->isEmpty()) {
+            return [];
+        }
+
+        $readingFrom = function (string $origin, string $parameter) use ($completed): ?LabTestResult {
+            return $completed
+                ->filter(fn (LabTest $t) => $t->origin === $origin)
+                ->sortByDesc('id')
+                ->flatMap(fn (LabTest $t) => $t->results)
+                ->first(fn (LabTestResult $r) => $r->parameter_name === $parameter
+                    && ($r->value_number !== null || $r->value_text !== null));
+        };
+
+        $names = $completed
+            ->sortBy('id')
+            ->flatMap(fn (LabTest $t) => $t->results->sortBy('sort_order')->pluck('parameter_name'))
+            ->unique()
+            ->values();
+
+        $rows = [];
+
+        foreach ($names as $parameter) {
+            $claimed = $readingFrom(LabTest::VENDOR_COA, $parameter);
+            $ours    = $readingFrom(LabTest::IN_HOUSE, $parameter);
+            $outside = $readingFrom(LabTest::THIRD_PARTY, $parameter);
+
+            $reference = $ours ?? $outside ?? $claimed;
+
+            $gap = ($claimed?->value_number !== null && $ours?->value_number !== null)
+                ? round((float) $ours->value_number - (float) $claimed->value_number, 4)
+                : null;
+
+            $rows[] = [
+                'parameter'   => $parameter,
+                'unit'        => $reference?->unit,
+                'min_value'   => $reference?->min_value === null ? null : (float) $reference->min_value,
+                'max_value'   => $reference?->max_value === null ? null : (float) $reference->max_value,
+                'is_critical' => (bool) $reference?->is_critical,
+                'claimed'     => $this->side($claimed),
+                'ours'        => $this->side($ours),
+                'outside'     => $this->side($outside),
+                'gap'         => $gap,
+                // The one that matters: they said it was fine and it is not.
+                'overstated'  => $claimed?->verdict === LabTest::PASS && $ours?->verdict === LabTest::FAIL,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function side(?LabTestResult $result): ?array
+    {
+        if ($result === null) {
+            return null;
+        }
+
+        return [
+            'value'   => $result->value_number === null ? $result->value_text : (float) $result->value_number,
+            'verdict' => $result->verdict,
+        ];
+    }
+
+    /**
      * Parameters that are not on the specification but were measured anyway —
      * added to a test by hand.
      */

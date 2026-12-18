@@ -238,6 +238,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('lab/specs', [\App\Http\Controllers\LabSpecController::class, 'index'])->name('lab.specs.index');
 
         Route::get('lab/batches', [\App\Http\Controllers\LabBatchController::class, 'index'])->name('lab.batches.index');
+        Route::get('lab/tests/{test}/report', [\App\Http\Controllers\LabTestController::class, 'report'])->name('lab.tests.report');
 
         Route::middleware('role:lab.manage')->group(function () {
             Route::post('lab/batches', [\App\Http\Controllers\LabBatchController::class, 'store'])->name('lab.batches.store');
@@ -249,6 +250,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('lab/samples/{sample}', [\App\Http\Controllers\LabTestController::class, 'destroySample'])->name('lab.samples.destroy');
 
             Route::post('lab/batches/{batch}/tests', [\App\Http\Controllers\LabTestController::class, 'store'])->name('lab.tests.store');
+            Route::post('lab/batches/{batch}/vendor-coa', [\App\Http\Controllers\LabTestController::class, 'storeVendorCoa'])->name('lab.tests.vendor-coa');
+            Route::post('lab/batches/{batch}/third-party', [\App\Http\Controllers\LabTestController::class, 'storeThirdParty'])->name('lab.tests.third-party');
+            Route::post('lab/tests/{test}/report', [\App\Http\Controllers\LabTestController::class, 'uploadReport'])->name('lab.tests.report.upload');
             Route::patch('lab/tests/{test}', [\App\Http\Controllers\LabTestController::class, 'update'])->name('lab.tests.update');
             Route::post('lab/tests/{test}/readings', [\App\Http\Controllers\LabTestController::class, 'addReading'])->name('lab.tests.readings');
             Route::delete('lab/tests/{test}', [\App\Http\Controllers\LabTestController::class, 'destroy'])->name('lab.tests.destroy');

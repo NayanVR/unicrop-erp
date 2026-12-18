@@ -8,7 +8,9 @@ use App\Models\LabTest;
 use App\Services\LabTesting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Drawing a sample, opening a test on it, and writing down what was found.
@@ -149,6 +151,144 @@ class LabTestController extends Controller
         }
 
         return redirect()->back()->with($test->verdict === LabTest::FAIL ? 'error' : 'success', $message);
+    }
+
+    /**
+     * The supplier's own certificate.
+     *
+     * Kept as a test of its own, marked as theirs, so what they claimed can be
+     * set beside what we find. It arrives finished, so it is judged on the way
+     * in — against our specification, not theirs.
+     */
+    public function storeVendorCoa(Request $request, LabBatch $batch, LabTesting $testing): RedirectResponse
+    {
+        $this->authorise($request);
+
+        $data = $request->validate([
+            'lab_name'     => ['nullable', 'string', 'max:255'],
+            'reference_no' => ['nullable', 'string', 'max:100'],
+            'received_on'  => ['nullable', 'date'],
+            'remarks'      => ['nullable', 'string', 'max:2000'],
+            'report'       => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp'],
+            'readings'              => ['present', 'array'],
+            'readings.*.value_number' => ['nullable', 'numeric'],
+            'readings.*.value_text'   => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $test = $testing->open($batch, null, array_filter([
+            'origin'       => LabTest::VENDOR_COA,
+            'lab_name'     => $data['lab_name'] ?? $batch->vendor_name,
+            'reference_no' => $data['reference_no'] ?? null,
+            'received_on'  => $data['received_on'] ?? null,
+            'remarks'      => $data['remarks'] ?? null,
+        ], fn ($v) => $v !== null));
+
+        $this->attachReport($request, $test);
+
+        // The readings arrive keyed by parameter name: the form is filled in
+        // from the certificate before any row exists to key them by.
+        $byName = [];
+
+        foreach ($test->results as $result) {
+            if (array_key_exists($result->parameter_name, $data['readings'])) {
+                $byName[$result->id] = $data['readings'][$result->parameter_name];
+            }
+        }
+
+        $test = $testing->record($test, $byName, $request->user()->id, true);
+
+        return redirect()->back()->with(
+            'success',
+            "Supplier's certificate recorded. It is their claim, not our finding — "
+            .'the comparison on this batch shows both.',
+        );
+    }
+
+    /** A sample sent out to a laboratory of somebody else's. */
+    public function storeThirdParty(Request $request, LabBatch $batch, LabTesting $testing): RedirectResponse
+    {
+        $this->authorise($request);
+
+        $data = $request->validate([
+            'lab_name'      => ['required', 'string', 'max:255'],
+            'lab_sample_id' => ['nullable', 'integer', 'exists:lab_samples,id'],
+            'reference_no'  => ['nullable', 'string', 'max:100'],
+            'sent_on'       => ['nullable', 'date'],
+            'cost'          => ['nullable', 'numeric', 'min:0'],
+            'remarks'       => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $sample = ($data['lab_sample_id'] ?? null)
+            ? LabSample::where('lab_batch_id', $batch->id)->find($data['lab_sample_id'])
+            : null;
+
+        $test = $testing->open($batch, $sample, array_filter([
+            'origin'       => LabTest::THIRD_PARTY,
+            'lab_name'     => $data['lab_name'],
+            'reference_no' => $data['reference_no'] ?? null,
+            'sent_on'      => $data['sent_on'] ?? now()->toDateString(),
+            'cost'         => $data['cost'] ?? null,
+            'remarks'      => $data['remarks'] ?? null,
+            'status'       => 'in_progress',
+        ], fn ($v) => $v !== null));
+
+        return redirect()->back()->with(
+            'success',
+            "Sent to {$test->lab_name}. Fill the readings in when their report comes back.",
+        );
+    }
+
+    /** Attach the report that came back, or the certificate itself. */
+    public function uploadReport(Request $request, LabTest $test): RedirectResponse
+    {
+        $this->authorise($request);
+
+        $request->validate([
+            'report'      => ['required', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp'],
+            'received_on' => ['nullable', 'date'],
+        ]);
+
+        $this->attachReport($request, $test);
+
+        if ($request->filled('received_on')) {
+            $test->received_on = $request->input('received_on');
+        }
+
+        $test->save();
+
+        return redirect()->back()->with('success', 'Report attached.');
+    }
+
+    /** The paperwork itself, for whoever asks to see it. */
+    public function report(Request $request, LabTest $test): StreamedResponse
+    {
+        abort_unless(LabBatchController::canView($request->user()), 403);
+        abort_if(! $test->report_file, 404);
+        abort_if(! Storage::disk('local')->exists($test->report_file), 404);
+
+        return Storage::disk('local')->response(
+            $test->report_file,
+            $test->report_name ?: 'report',
+        );
+    }
+
+    private function attachReport(Request $request, LabTest $test): void
+    {
+        $file = $request->file('report');
+
+        if (! $file) {
+            return;
+        }
+
+        // The old one goes: a replaced report nobody can reach is just a file
+        // sitting on the disk for ever.
+        if ($test->report_file && Storage::disk('local')->exists($test->report_file)) {
+            Storage::disk('local')->delete($test->report_file);
+        }
+
+        $test->report_file = $file->store("lab-reports/{$test->lab_batch_id}", 'local');
+        $test->report_name = $file->getClientOriginalName();
+        $test->save();
     }
 
     /** Measure something the specification does not ask for. */

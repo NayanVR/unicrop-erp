@@ -42,7 +42,7 @@ class LabBatchController extends Controller
         return (bool) $user?->can('lab.release');
     }
 
-    public function index(Request $request, LabBatches $batches): Response
+    public function index(Request $request, LabBatches $batches, LabTesting $testing): Response
     {
         $user = $request->user();
         abort_unless(self::canView($user), 403);
@@ -52,13 +52,14 @@ class LabBatchController extends Controller
             ->orderByDesc('id')
             ->limit(500)
             ->get()
-            ->map(fn (LabBatch $batch) => $this->asRow($batch));
+            ->map(fn (LabBatch $batch) => $this->asRow($batch, $testing));
 
         return Inertia::render('erp/lab/batches', [
             'pageTitle'  => 'Batches',
             'batches'    => $rows,
             'awaiting'   => self::canManage($user) ? $batches->awaitingIncoming() : [],
             'statuses'   => LabBatch::STATUSES,
+            'origins'    => LabTest::ORIGINS,
             'purposes'   => \App\Models\LabSample::PURPOSES,
             'subjects'   => $this->subjectOptions(),
             'canManage'  => self::canManage($user),
@@ -211,10 +212,17 @@ class LabBatchController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function asRow(LabBatch $batch): array
+    private function asRow(LabBatch $batch, LabTesting $testing): array
     {
         $tests = $batch->tests;
-        $latest = $tests->sortByDesc('id')->first();
+
+        // What our own bench says is the batch's verdict. An outside report
+        // and a supplier's certificate are shown, but ours is the one that
+        // stands for the batch.
+        $latest = $tests->where('origin', LabTest::IN_HOUSE)->sortByDesc('id')->first()
+            ?? $tests->sortByDesc('id')->first();
+
+        $spec = $testing->standingSpec($batch->subject_type, $batch->subject_id);
 
         return [
             'id'              => $batch->id,
@@ -235,8 +243,18 @@ class LabBatchController extends Controller
             'decided_by'      => $batch->decidedBy?->name,
             'decided_at'      => $batch->decided_at?->toDateTimeString(),
             'notes'           => $batch->notes,
-            'tested'          => $tests->isNotEmpty(),
+            'tested'          => $tests->where('origin', LabTest::IN_HOUSE)->isNotEmpty(),
             'verdict'         => $latest?->verdict,
+            'comparison'      => $testing->comparison($batch),
+            // The parameters a certificate is filled in against, before any
+            // test exists to key the readings by.
+            'spec_parameters' => ($spec?->limits ?? collect())->map(fn ($limit) => [
+                'parameter_name' => $limit->parameter_name,
+                'unit'           => $limit->unit,
+                'min_value'      => $limit->min_value === null ? null : (float) $limit->min_value,
+                'max_value'      => $limit->max_value === null ? null : (float) $limit->max_value,
+                'is_critical'    => $limit->is_critical,
+            ])->values(),
             'samples'         => $batch->samples->map(fn ($sample) => [
                 'id'          => $sample->id,
                 'sample_code' => $sample->sample_code,
@@ -254,6 +272,14 @@ class LabBatchController extends Controller
                 'lab_sample_id' => $test->lab_sample_id,
                 'completed_at'  => $test->completed_at?->toDateString(),
                 'remarks'       => $test->remarks,
+                'lab_name'      => $test->lab_name,
+                'reference_no'  => $test->reference_no,
+                'sent_on'       => $test->sent_on?->toDateString(),
+                'received_on'   => $test->received_on?->toDateString(),
+                'cost'          => $test->cost === null ? null : (float) $test->cost,
+                'report_name'   => $test->report_name,
+                'has_report'    => (bool) $test->report_file,
+                'is_vendor_claim' => $test->isVendorClaim(),
                 'results'       => $test->results->map(fn ($r) => [
                     'id'             => $r->id,
                     'parameter_name' => $r->parameter_name,
