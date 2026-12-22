@@ -279,6 +279,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('lab/batches/{batch}/decide', [\App\Http\Controllers\LabBatchController::class, 'decide'])->name('lab.batches.decide');
     });
 
+    // R&D: trials, what went into them, and what came of them.
+    Route::middleware(['role:rnd.manage'])->group(function () {
+        Route::get('rnd/trials', [\App\Http\Controllers\RndTrialController::class, 'index'])->name('rnd.trials.index');
+        Route::post('rnd/trials', [\App\Http\Controllers\RndTrialController::class, 'store'])->name('rnd.trials.store');
+        Route::patch('rnd/trials/{trial}', [\App\Http\Controllers\RndTrialController::class, 'update'])->name('rnd.trials.update');
+        Route::delete('rnd/trials/{trial}', [\App\Http\Controllers\RndTrialController::class, 'destroy'])->name('rnd.trials.destroy');
+
+        Route::post('rnd/trials/{trial}/items', [\App\Http\Controllers\RndTrialController::class, 'saveItems'])->name('rnd.trials.items');
+        Route::post('rnd/trials/{trial}/consume', [\App\Http\Controllers\RndTrialController::class, 'consume'])->name('rnd.trials.consume');
+        Route::post('rnd/trials/{trial}/promote', [\App\Http\Controllers\RndTrialController::class, 'promote'])->name('rnd.trials.promote');
+
+        Route::post('rnd/trials/{trial}/observations', [\App\Http\Controllers\RndTrialController::class, 'addObservation'])->name('rnd.observations.store');
+        Route::get('rnd/observations/{observation}/file', [\App\Http\Controllers\RndTrialController::class, 'observationFile'])->name('rnd.observations.file');
+        Route::delete('rnd/observations/{observation}', [\App\Http\Controllers\RndTrialController::class, 'destroyObservation'])->name('rnd.observations.destroy');
+    });
+
     // The bin — what was deleted, by whom, and when.
     Route::middleware(['role:bin.view'])->group(function () {
         Route::get('bin', [\App\Http\Controllers\BinController::class, 'index'])->name('bin.index');

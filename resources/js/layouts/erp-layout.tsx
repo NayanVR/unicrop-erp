@@ -19,6 +19,7 @@ import { index as companiesIndex } from '@/routes/companies';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as priceListIndex } from '@/routes/price-list';
 import { index as labBatchesIndex } from '@/routes/lab/batches';
+import { index as rndTrialsIndex } from '@/routes/rnd/trials';
 import { index as labParametersIndex } from '@/routes/lab/parameters';
 import { index as labSpecsIndex } from '@/routes/lab/specs';
 import { index as rateCalcIndex } from '@/routes/rate-calculator';
@@ -86,6 +87,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'lab-batches', label: 'Batches', icon: '🧫', href: labBatchesIndex() },
         { id: 'lab-parameters', label: 'Test Parameters', icon: '🔬', href: labParametersIndex() },
         { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
+        { id: 'rnd-trials', label: 'R&D Trials', icon: '⚗️', href: rndTrialsIndex() },
         { id: 'bin', label: 'Bin', icon: '🗑️', href: binIndex() },
         { id: 'settings', label: 'Settings', icon: '⚙️', href: settingsIndex() },
     ],
@@ -126,6 +128,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'lab-batches', label: 'Batches', icon: '🧫', href: labBatchesIndex() },
         { id: 'lab-parameters', label: 'Test Parameters', icon: '🔬', href: labParametersIndex() },
         { id: 'lab-specs', label: 'Specifications', icon: '📐', href: labSpecsIndex() },
+        { id: 'rnd-trials', label: 'R&D Trials', icon: '⚗️', href: rndTrialsIndex() },
         { id: 'inventory', label: 'Inventory', icon: '🗄️', href: inventoryIndex() },
     ],
     accountant: [
