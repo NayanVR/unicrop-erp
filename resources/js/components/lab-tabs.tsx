@@ -16,12 +16,13 @@ export default function LabTabs({ tabs, current }: { tabs: LabTab[]; current: st
     }
 
     return (
-        <div className="filter-tabs" style={{ marginBottom: 16 }}>
+        <nav className="section-tabs" aria-label="Laboratory">
             {tabs.map((tab) => (
                 <Link
                     key={tab.id}
                     href={tab.href}
-                    className={`filter-tab${tab.id === current ? ' active' : ''}`}
+                    className={`section-tab${tab.id === current ? ' active' : ''}`}
+                    aria-current={tab.id === current ? 'page' : undefined}
                     // Each page is its own request; keeping the scroll makes
                     // the tab strip appear to stay put as they move.
                     preserveScroll
@@ -29,6 +30,9 @@ export default function LabTabs({ tabs, current }: { tabs: LabTab[]; current: st
                     {tab.label}
                 </Link>
             ))}
-        </div>
+
+            {/* Carries the rail on to the edge of the page. */}
+            <span className="section-tabs-rail" aria-hidden="true" />
+        </nav>
     );
 }
