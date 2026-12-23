@@ -9,6 +9,7 @@ use App\Models\RndObservation;
 use App\Models\RndTrial;
 use App\Models\RndTrialItem;
 use App\Models\User;
+use App\Services\LabNavigation;
 use App\Services\LowStockAlertService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,8 @@ class RndTrialController extends Controller
 
         return Inertia::render('erp/rnd/trials', [
             'pageTitle' => 'R&D Trials',
+            'labTabs'   => LabNavigation::tabsFor($user),
+            'labTab'    => 'trials',
             'trials'    => $trials,
             'statuses'  => RndTrial::STATUSES,
             'outcomes'  => RndTrial::OUTCOMES,

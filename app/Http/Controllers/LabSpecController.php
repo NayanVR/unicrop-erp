@@ -8,6 +8,7 @@ use App\Models\LabSpec;
 use App\Models\LabSpecLimit;
 use App\Models\RawMaterial;
 use App\Models\User;
+use App\Services\LabNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +84,8 @@ class LabSpecController extends Controller
 
         return Inertia::render('erp/lab/specs', [
             'pageTitle'     => 'Specifications',
+            'labTabs'       => LabNavigation::tabsFor($user),
+            'labTab'        => 'specs',
             'specs'         => $specs,
             'parameters'    => LabParameter::query()
                 ->where('is_active', true)

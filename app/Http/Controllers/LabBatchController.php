@@ -8,6 +8,7 @@ use App\Models\LabBatch;
 use App\Models\LabTest;
 use App\Models\RawMaterial;
 use App\Models\User;
+use App\Services\LabNavigation;
 use App\Services\LabBatches;
 use App\Services\LabTesting;
 use Illuminate\Http\RedirectResponse;
@@ -56,6 +57,8 @@ class LabBatchController extends Controller
 
         return Inertia::render('erp/lab/batches', [
             'pageTitle'  => 'Batches',
+            'labTabs'    => LabNavigation::tabsFor($user),
+            'labTab'     => 'batches',
             'batches'    => $rows,
             'awaiting'   => self::canManage($user) ? $batches->awaitingIncoming() : [],
             'statuses'   => LabBatch::STATUSES,

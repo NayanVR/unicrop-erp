@@ -12,6 +12,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
 import CollapsibleCard from '@/components/collapsible-card';
+import LabTabs, { type LabTab } from '@/components/lab-tabs';
 import SearchableSelect from '@/components/searchable-select';
 import { rankBySearch } from '@/lib/search-rank';
 
@@ -68,6 +69,9 @@ type Material = {
 };
 
 type PageProps = {
+    /** The laboratory's pages this person may open, and which one this is. */
+    labTabs: LabTab[];
+    labTab: string;
     trials: Trial[];
     statuses: Record<string, string>;
     outcomes: Record<string, string>;
@@ -100,7 +104,7 @@ type Draft = { raw_material_id: string; material_name: string; quantity: string;
 const blankLine = (): Draft => ({ raw_material_id: '', material_name: '', quantity: '', unit: '', notes: '' });
 
 export default function RndTrials() {
-    const { trials, statuses, outcomes, materials, summary, flash, errors } = usePage<PageProps>().props;
+    const { trials, statuses, outcomes, materials, summary, flash, errors, labTabs, labTab } = usePage<PageProps>().props;
 
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState('');
@@ -208,6 +212,8 @@ export default function RndTrials() {
 
     return (
         <>
+            <LabTabs tabs={labTabs} current={labTab} />
+
             <div className="page-header">
                 <h1 className="page-title">R&amp;D Trials</h1>
                 <button className="btn-primary" style={{ marginLeft: 'auto' }} onClick={() => setShowNew(true)}>

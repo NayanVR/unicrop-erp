@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\LabParameter;
 use App\Models\User;
+use App\Services\LabNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,8 @@ class LabParameterController extends Controller
 
         return Inertia::render('erp/lab/parameters', [
             'pageTitle'  => 'Test Parameters',
+            'labTabs'    => LabNavigation::tabsFor($user),
+            'labTab'     => 'parameters',
             'parameters' => $parameters,
             'inUse'      => $this->usageCounts(),
             'canManage'  => self::canManage($user),

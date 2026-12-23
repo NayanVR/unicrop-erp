@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
 import SearchableSelect from '@/components/searchable-select';
 import CollapsibleCard from '@/components/collapsible-card';
+import LabTabs, { type LabTab } from '@/components/lab-tabs';
 import { rankBySearch } from '@/lib/search-rank';
 
 type Limit = {
@@ -40,6 +41,9 @@ type Parameter = { id: number; name: string; unit: string | null };
 type Option = { value: number; label: string };
 
 type PageProps = {
+    /** The laboratory's pages this person may open, and which one this is. */
+    labTabs: LabTab[];
+    labTab: string;
     specs: Spec[];
     /** Server-side validation messages; flashed with the redirect, not held by a form. */
     errors: Record<string, string>;
@@ -73,7 +77,7 @@ const blankLimit = (): LimitDraft => ({
 const numberOrNull = (v: string) => (v.trim() === '' ? null : Number(v));
 
 export default function LabSpecs() {
-    const { specs, parameters, subjects, subjectLabels, canManage, flash, errors } = usePage<PageProps>().props;
+    const { specs, parameters, subjects, subjectLabels, canManage, flash, errors, labTabs, labTab } = usePage<PageProps>().props;
 
     const [showModal, setShowModal] = useState(false);
     const [revising, setRevising] = useState<Spec | null>(null);
@@ -214,6 +218,8 @@ export default function LabSpecs() {
 
     return (
         <>
+            <LabTabs tabs={labTabs} current={labTab} />
+
             <div className="page-header">
                 <h1 className="page-title">Specifications</h1>
                 {canManage && <button className="btn-primary" onClick={openAdd}>+ New Specification</button>}

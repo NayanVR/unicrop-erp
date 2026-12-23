@@ -17,6 +17,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
 import CollapsibleCard from '@/components/collapsible-card';
+import LabTabs, { type LabTab } from '@/components/lab-tabs';
 import SearchableSelect from '@/components/searchable-select';
 import { rankBySearch } from '@/lib/search-rank';
 
@@ -130,6 +131,9 @@ type Awaiting = {
 type Option = { value: number; label: string };
 
 type PageProps = {
+    /** The laboratory's pages this person may open, and which one this is. */
+    labTabs: LabTab[];
+    labTab: string;
     batches: Batch[];
     awaiting: Awaiting[];
     statuses: Record<string, string>;
@@ -197,7 +201,7 @@ function Reading({ side }: { side: Side }) {
 }
 
 export default function LabBatches() {
-    const { batches, awaiting, statuses, purposes, subjects, canManage, canRelease, canIssueCoa, summary, flash, errors } =
+    const { batches, awaiting, statuses, purposes, subjects, canManage, canRelease, canIssueCoa, summary, flash, errors, labTabs, labTab } =
         usePage<PageProps>().props;
 
     const [coaFor, setCoaFor] = useState<Batch | null>(null);
@@ -262,6 +266,8 @@ export default function LabBatches() {
 
     return (
         <>
+            <LabTabs tabs={labTabs} current={labTab} />
+
             <div className="page-header">
                 <h1 className="page-title">Batches</h1>
                 {canManage && (

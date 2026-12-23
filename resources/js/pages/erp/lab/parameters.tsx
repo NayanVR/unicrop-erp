@@ -6,6 +6,7 @@ import {
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { ModalPortal } from '@/components/modal-portal';
+import LabTabs, { type LabTab } from '@/components/lab-tabs';
 import { rankBySearch } from '@/lib/search-rank';
 
 type Parameter = {
@@ -20,6 +21,9 @@ type Parameter = {
 };
 
 type PageProps = {
+    /** The laboratory's pages this person may open, and which one this is. */
+    labTabs: LabTab[];
+    labTab: string;
     parameters: Parameter[];
     /** How many specifications mention each parameter, keyed by its id. */
     inUse: Record<number, number>;
@@ -38,7 +42,7 @@ const emptyForm = {
 };
 
 export default function LabParameters() {
-    const { parameters, inUse, canManage, flash } = usePage<PageProps>().props;
+    const { parameters, inUse, canManage, flash, labTabs, labTab } = usePage<PageProps>().props;
 
     const [showModal, setShowModal] = useState(false);
     const [editing, setEditing] = useState<Parameter | null>(null);
@@ -100,6 +104,8 @@ export default function LabParameters() {
 
     return (
         <>
+            <LabTabs tabs={labTabs} current={labTab} />
+
             <div className="page-header">
                 <h1 className="page-title">Test Parameters</h1>
                 {canManage && <button className="btn-primary" onClick={openAdd}>+ Add Parameter</button>}
