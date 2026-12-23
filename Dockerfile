@@ -2,11 +2,17 @@
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
+# This stage only downloads packages; nothing here runs them. phpspreadsheet
+# (the party-list import) declares ext-gd, which the composer image has not
+# got — but the production image in stage 3 installs gd, and that is where the
+# code actually runs. Named rather than blanket-ignored, so a different missing
+# extension still stops the build here instead of at runtime.
 RUN composer install \
     --no-dev \
     --no-scripts \
     --no-interaction \
-    --prefer-dist
+    --prefer-dist \
+    --ignore-platform-req=ext-gd
 COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
