@@ -24,9 +24,4 @@ export default defineConfig({
             command: process.env.SKIP_WAYFINDER ? 'true' : 'php artisan wayfinder:generate',
         }),
     ],
-    test: {
-        // Only our own tests: without this vitest walks node_modules and
-        // runs every dependency's suite.
-        include: ['resources/js/**/*.test.{ts,tsx}'],
-    },
 });
