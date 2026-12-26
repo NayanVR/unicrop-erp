@@ -7,6 +7,14 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Not in the test database. Every test starts from a fresh migration,
+        // so this was putting 3,324 live customers in front of each one: a
+        // test that counted parties found them, and nineteen of them failed
+        // on it. Business data belongs in the business's database.
+        if (app()->environment('testing')) {
+            return;
+        }
+
         // Skip if customers already imported
         if (DB::table("parties")->where("type", "customer")->count() >= 100) {
             return;

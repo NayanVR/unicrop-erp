@@ -18,6 +18,7 @@ import { index as productsIndex } from '@/routes/products';
 import { index as companiesIndex } from '@/routes/companies';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as priceListIndex } from '@/routes/price-list';
+import { index as coalystIndex } from '@/routes/coalyst';
 import { index as labBatchesIndex } from '@/routes/lab/batches';
 import { index as rateCalcIndex } from '@/routes/rate-calculator';
 import { index as settingsIndex } from '@/routes/settings';
@@ -82,6 +83,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'policies', label: 'Policies', icon: '🛡️', href: policiesIndex() },
         { id: 'ai-access', label: 'AI Access', icon: '🤖', href: aiAccessIndex() },
         { id: 'laboratory', label: 'Laboratory', icon: '🔬', href: labBatchesIndex() },
+        { id: 'coalyst', label: 'COAlyst', icon: '🧪', href: coalystIndex() },
         { id: 'bin', label: 'Bin', icon: '🗑️', href: binIndex() },
         { id: 'settings', label: 'Settings', icon: '⚙️', href: settingsIndex() },
     ],
@@ -98,6 +100,7 @@ const NAV_DEFS: Record<string, NavItem[]> = {
         { id: 'products', label: 'Products', icon: '🏷️', href: productsIndex() },
         { id: 'design-orders', label: 'Design Orders', icon: '🎨', href: designIndex() },
         { id: 'photo-gallery', label: 'Product Gallery', icon: '📷', href: galleryIndex() },
+        { id: 'coalyst', label: 'COAlyst', icon: '🧪', href: coalystIndex() },
     ],
     factory: [
         { id: 'dashboard', label: 'Dashboard', icon: '🌾', href: dashboard() },

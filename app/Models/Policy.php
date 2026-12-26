@@ -53,6 +53,7 @@ class Policy extends Model
             'lab.manage',
             'lab.release',
             'lab.coa',
+            'coalyst.use',
             'rnd.manage',
             'suppliers.manage',
             'party-ledger.view',
@@ -83,6 +84,7 @@ class Policy extends Model
                 'party-ledger.view',
                 'products.manage',
                 'lab.coa',
+                'coalyst.use',
             ],
             Role::LAB => [
                 'orders.print',

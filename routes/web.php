@@ -279,6 +279,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('lab/batches/{batch}/decide', [\App\Http\Controllers\LabBatchController::class, 'decide'])->name('lab.batches.decide');
     });
 
+    // COAlyst — the certificate program, behind the same login as the rest.
+    Route::middleware(['role:coalyst.use'])->group(function () {
+        Route::get('tools/coalyst', [\App\Http\Controllers\CoalystController::class, 'index'])->name('coalyst.index');
+        Route::get('tools/coalyst/app', [\App\Http\Controllers\CoalystController::class, 'app'])->name('coalyst.app');
+        Route::get('tools/coalyst/download/{which}', [\App\Http\Controllers\CoalystController::class, 'download'])->name('coalyst.download');
+    });
+
     // R&D: trials, what went into them, and what came of them.
     Route::middleware(['role:rnd.manage'])->group(function () {
         Route::get('rnd/trials', [\App\Http\Controllers\RndTrialController::class, 'index'])->name('rnd.trials.index');
