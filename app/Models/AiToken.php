@@ -16,6 +16,7 @@ class AiToken extends Model
         'read'           => 'Look things up — products, rates, stock, parties, orders',
         'orders.create'  => 'Create orders (always as drafts, for someone to confirm)',
         'bills.create'   => 'Record purchase bills',
+        'parties.create' => 'Add customers — for a CRM that sends each new one across',
     ];
 
     /**

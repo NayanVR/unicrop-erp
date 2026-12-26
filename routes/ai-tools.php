@@ -25,6 +25,10 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::middleware('ai.token:orders.create')
         ->post('orders', [AiToolController::class, 'createOrder'])->name('ai.orders.create');
 
+    // A customer from the CRM. Same rules as the spreadsheet import.
+    Route::middleware('ai.token:parties.create')
+        ->post('customers', [AiToolController::class, 'upsertCustomer'])->name('ai.customers.create');
+
     Route::middleware('ai.token:bills.create')
         ->post('purchase-bills', [AiToolController::class, 'createPurchaseBill'])->name('ai.bills.create');
 });

@@ -7,6 +7,7 @@ use App\Models\Party;
 use App\Models\PurchaseBill;
 use App\Models\RawMaterial;
 use App\Services\CurrentCompany;
+use App\Services\PartyImport;
 use App\Services\SalesCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -267,6 +268,95 @@ class AiToolController extends Controller
         }
 
         return 'ORD-'.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * A customer from an outside system — the CRM.
+     *
+     * Goes through the same door as the spreadsheet import, so a customer
+     * arriving from the CRM is treated exactly like one on a list: matched by
+     * name, never overwriting a detail the office has already filled in, and
+     * starting on advance payment until somebody who may grant credit grants
+     * it. One door means one set of rules to understand.
+     *
+     * Field names are taken loosely. Every CRM spells these differently, and
+     * refusing a customer because the key said "mobile_no" rather than
+     * "mobile" would be a poor reason to lose one.
+     */
+    public function upsertCustomer(Request $request, PartyImport $import): JsonResponse
+    {
+        $row = $this->customerRow($request->all());
+
+        if (($row['name'] ?? '') === '') {
+            return $this->fail('A customer needs a name. Send it as "name", "party_name" or "customer_name".', 422);
+        }
+
+        $result = $import->import([$row], $request->user()?->id);
+
+        $party = Party::query()
+            ->whereRaw('lower(trim(name)) = ?', [mb_strtolower(trim($row['name']))])
+            ->latest('id')
+            ->first();
+
+        $added = $result['added'] > 0;
+
+        return $this->ok([
+            'id'       => $party?->id,
+            'name'     => $party?->name,
+            'created'  => $added,
+            'filled'   => $result['filled'] > 0,
+            'unchanged' => $result['unchanged'] > 0,
+        ], $added
+            ? "Added {$row['name']} as a customer. They pay in advance until somebody grants them credit."
+            : ($result['filled'] > 0
+                ? "{$row['name']} was already on file; the details that were missing have been filled in."
+                : "{$row['name']} was already on file with nothing to add."));
+    }
+
+    /**
+     * One CRM record as a row the importer understands.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, string>
+     */
+    private function customerRow(array $payload): array
+    {
+        // Lower-cased once so the spelling of the key does not matter.
+        $flat = [];
+
+        foreach ($payload as $key => $value) {
+            if (is_scalar($value) || $value === null) {
+                $flat[mb_strtolower(str_replace([' ', '-'], '_', (string) $key))] = trim((string) $value);
+            }
+        }
+
+        $first = function (array $keys) use ($flat): string {
+            foreach ($keys as $key) {
+                if (($flat[$key] ?? '') !== '') {
+                    return $flat[$key];
+                }
+            }
+
+            return '';
+        };
+
+        return [
+            'name'    => $first(['name', 'party_name', 'customer_name', 'company_name', 'account_name', 'full_name']),
+            'contact' => $first(['contact_person', 'contact_name', 'contact', 'owner_name', 'person']),
+            'phone'   => $first(['phone', 'phone_no', 'phone_number', 'landline', 'telephone']),
+            'mobile'  => $first(['mobile', 'mobile_no', 'mobile_number', 'cell', 'whatsapp']),
+            'email'   => $first(['email', 'email_id', 'e_mail', 'email_address']),
+            'address' => $first(['address', 'billing_address', 'full_address', 'street']),
+            'city'    => $first(['city', 'town', 'district']),
+            'state'   => $first(['state', 'state_name', 'region']),
+            'pincode' => $first(['pincode', 'pin_code', 'pin', 'postal_code', 'zip']),
+            'pan'     => $first(['pan', 'pan_no', 'pan_number', 'pan_card']),
+            'gstin'   => $first(['gstin', 'gst_no', 'gst_number', 'gst', 'tax_number']),
+            'website' => $first(['website', 'web_site', 'url']),
+            // Everything from a CRM is somebody we sell to unless it says so.
+            'group'   => $first(['group', 'type', 'party_type']),
+            'regtype' => $first(['reg_type', 'registration_type']),
+        ];
     }
 
     private function ok(mixed $data, string $message): JsonResponse
